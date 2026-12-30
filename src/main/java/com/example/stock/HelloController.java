@@ -1,0 +1,14 @@
+package com.example.stock;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class HelloController {
+
+    @GetMapping("/hello")
+    public String hello(@RequestParam(defaultValue = "bạn") String name) {
+        return "Xin chào " + name;
+    }
+}
