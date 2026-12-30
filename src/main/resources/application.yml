@@ -10,6 +10,11 @@ spring:
       ddl-auto: validate
     # Tắt "mở kết nối DB suốt cả request" (học kỹ ở bài lazy loading)
     open-in-view: false
+  data:
+    web:
+      pageable:
+        # Chặn client xin ?size=1000000 làm quá tải DB
+        max-page-size: 100
 
 server:
   port: 8080

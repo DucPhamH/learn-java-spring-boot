@@ -1,11 +1,12 @@
 package com.example.stock;
 
-import java.util.List;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,11 +21,18 @@ public class StockService {
         this.repository = repository;
     }
 
+    // Chỉ cho client sắp xếp theo các field này
+    private static final Set<String> SORTABLE = Set.of("symbol", "price");
+
     @Transactional(readOnly = true)
-    public List<StockResponse> findAll() {
-        return repository.findAll(Sort.by("symbol")).stream()
-            .map(StockResponse::from)
-            .toList();
+    public PageResponse<StockResponse> search(String keyword, long minPrice, Pageable pageable) {
+        pageable.getSort().forEach(order -> {
+            if (!SORTABLE.contains(order.getProperty())) {
+                throw new InvalidSortException(order.getProperty());
+            }
+        });
+        Page<Stock> page = repository.search(keyword.toUpperCase(), minPrice, pageable);
+        return PageResponse.from(page, StockResponse::from);
     }
 
     @Transactional(readOnly = true)
