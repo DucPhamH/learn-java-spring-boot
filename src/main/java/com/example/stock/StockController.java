@@ -2,6 +2,8 @@ package com.example.stock;
 
 import java.util.List;
 
+import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,13 +37,14 @@ public class StockController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Stock create(@RequestBody Stock stock) {
-        return service.create(stock);
+    public Stock create(@Valid @RequestBody CreateStockRequest req) {
+        return service.create(new Stock(req.symbol(), req.price()));
     }
 
     @PutMapping("/{symbol}")
-    public Stock update(@PathVariable String symbol, @RequestBody Stock stock) {
-        return service.updatePrice(symbol, stock.price());
+    public Stock update(@PathVariable String symbol,
+                        @Valid @RequestBody UpdateStockRequest req) {
+        return service.updatePrice(symbol, req.price());
     }
 
     @DeleteMapping("/{symbol}")
