@@ -4,9 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class StockService {
@@ -25,28 +23,28 @@ public class StockService {
     }
 
     public Stock findBySymbol(String symbol) {
-        return requireFound(store.get(symbol));
+        return requireFound(symbol, store.get(symbol));
     }
 
     public Stock create(Stock stock) {
         if (store.putIfAbsent(stock.symbol(), stock) != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT);
+            throw new DuplicateStockException(stock.symbol());
         }
         return stock;
     }
 
     public Stock updatePrice(String symbol, long price) {
-        return requireFound(
+        return requireFound(symbol,
             store.computeIfPresent(symbol, (key, old) -> new Stock(key, price)));
     }
 
     public void delete(String symbol) {
-        requireFound(store.remove(symbol));
+        requireFound(symbol, store.remove(symbol));
     }
 
-    private Stock requireFound(Stock stock) {
+    private Stock requireFound(String symbol, Stock stock) {
         if (stock == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            throw new StockNotFoundException(symbol);
         }
         return stock;
     }
