@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: stock
+  profiles:
+    # Không truyền profile khi chạy thì mặc định dùng dev
+    default: dev
+
+server:
+  port: 8080

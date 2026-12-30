@@ -1,0 +1,7 @@
+app:
+  cors:
+    allowed-origin: http://localhost:3000
+
+logging:
+  level:
+    com.example.stock: DEBUG

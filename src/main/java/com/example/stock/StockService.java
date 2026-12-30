@@ -4,10 +4,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class StockService {
+
+    private static final Logger log = LoggerFactory.getLogger(StockService.class);
 
     // Dữ liệu dùng chung cho mọi request (cố ý), nên phải dùng ConcurrentHashMap
     private final Map<String, Stock> store = new ConcurrentHashMap<>();
@@ -30,6 +34,7 @@ public class StockService {
         if (store.putIfAbsent(stock.symbol(), stock) != null) {
             throw new DuplicateStockException(stock.symbol());
         }
+        log.debug("Đã tạo mã {} giá {}", stock.symbol(), stock.price());
         return stock;
     }
 

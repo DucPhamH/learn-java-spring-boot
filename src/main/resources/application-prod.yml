@@ -1,0 +1,8 @@
+app:
+  cors:
+    # Đọc từ biến môi trường FRONTEND_URL trên server
+    allowed-origin: ${FRONTEND_URL}
+
+logging:
+  level:
+    com.example.stock: INFO
