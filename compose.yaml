@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: stock-postgres
+    environment:
+      POSTGRES_DB: stock
+      POSTGRES_USER: stock
+      POSTGRES_PASSWORD: stock
+    ports:
+      - "5433:5432"   # 5432 trên máy đã bị dự án khác dùng
+    volumes:
+      - stock-pgdata:/var/lib/postgresql/data
+
+volumes:
+  stock-pgdata:

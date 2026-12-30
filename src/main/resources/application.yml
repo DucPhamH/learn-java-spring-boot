@@ -4,6 +4,12 @@ spring:
   profiles:
     # Không truyền profile khi chạy thì mặc định dùng dev
     default: dev
+  jpa:
+    hibernate:
+      # Bảng do Flyway tạo; Hibernate chỉ kiểm tra entity có khớp bảng không
+      ddl-auto: validate
+    # Tắt "mở kết nối DB suốt cả request" (học kỹ ở bài lazy loading)
+    open-in-view: false
 
 server:
   port: 8080

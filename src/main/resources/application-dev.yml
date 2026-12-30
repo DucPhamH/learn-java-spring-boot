@@ -1,3 +1,15 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/stock
+    username: stock
+    password: stock
+  jpa:
+    # In câu SQL Hibernate sinh ra, để học xem JPA làm gì bên dưới
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
 app:
   cors:
     allowed-origin: http://localhost:3000

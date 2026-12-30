@@ -1,3 +1,10 @@
+spring:
+  datasource:
+    # Trên server: lấy từ biến môi trường, không ghi mật khẩu vào Git
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
 app:
   cors:
     # Đọc từ biến môi trường FRONTEND_URL trên server
