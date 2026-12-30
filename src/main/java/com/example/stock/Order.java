@@ -63,6 +63,19 @@ public class Order {
         this.createdAt = Instant.now();
     }
 
+    // Tổng tiền của lệnh = khối lượng × giá. multiplyExact ném lỗi nếu tràn số
+    public long totalAmount() {
+        return Math.multiplyExact((long) quantity, price);
+    }
+
+    // Chỉ hủy được lệnh đang chờ khớp
+    public void cancel() {
+        if (status != OrderStatus.PENDING) {
+            throw new OrderNotCancellableException(id, status);
+        }
+        this.status = OrderStatus.CANCELLED;
+    }
+
     public Long getId() {
         return id;
     }

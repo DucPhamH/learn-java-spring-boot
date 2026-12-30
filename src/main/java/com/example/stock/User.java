@@ -36,6 +36,19 @@ public class User {
         this.createdAt = Instant.now();
     }
 
+    // Trừ tiền ví. Không đủ tiền thì ném lỗi, số dư giữ nguyên
+    public void withdraw(long amount) {
+        if (amount > balance) {
+            throw new InsufficientBalanceException(balance, amount);
+        }
+        this.balance -= amount;
+    }
+
+    // Hoàn tiền vào ví (khi hủy lệnh mua)
+    public void deposit(long amount) {
+        this.balance += amount;
+    }
+
     public Long getId() {
         return id;
     }
