@@ -1,10 +1,17 @@
 package com.example.stock.order;
 
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
@@ -29,4 +36,11 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // ✅ Cách 2: @EntityGraph — giữ hàm theo tên, chỉ khai báo "lấy kèm stock"
     @EntityGraph(attributePaths = "stock")
     Page<Order> findByUser_Username(String username, Pageable pageable);
+
+    // Đọc lệnh VÀ khóa dòng đó. Trên PostgreSQL, Hibernate sinh:
+    //   SELECT ... FROM orders WHERE id = ? FOR NO KEY UPDATE
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @Query("SELECT o FROM Order o WHERE o.id = :id")
+    Optional<Order> findByIdForUpdate(@Param("id") Long id);
 }

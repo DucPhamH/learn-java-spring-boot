@@ -10,6 +10,7 @@ import com.example.stock.user.exception.InsufficientBalanceException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -38,6 +39,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InsufficientBalanceException.class)
     public ProblemDetail handleInsufficientBalance(InsufficientBalanceException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    }
+
+    // Chờ khóa quá lâu (lock timeout) hoặc DB phát hiện deadlock
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ProblemDetail handleLockTimeout(PessimisticLockingFailureException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+            "Tài khoản đang xử lý một giao dịch khác, vui lòng thử lại");
     }
 
     @ExceptionHandler(OrderNotCancellableException.class)

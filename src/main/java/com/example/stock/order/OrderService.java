@@ -46,10 +46,11 @@ public class OrderService {
     /**
      * Đặt lệnh. Với lệnh MUA: trừ tiền ví + tạo lệnh phải CÙNG thành công hoặc CÙNG hủy.
      * Bất kỳ bước nào ném exception → @Transactional ROLLBACK toàn bộ, tiền không bị mất.
+     * Ví bị KHÓA từ bước ① đến lúc COMMIT → các lệnh khác vào cùng ví phải xếp hàng.
      */
     @Transactional
     public PlaceOrderResponse placeOrder(String username, PlaceOrderRequest req) {
-        User user = getUserOrThrow(username);                                    // ① SELECT user
+        User user = lockUserOrThrow(username);                                   // ① SELECT user ... FOR UPDATE
         Stock stock = stockRepository.findBySymbol(req.symbol().toUpperCase())   // ② SELECT stock
             .orElseThrow(() -> new StockNotFoundException(req.symbol()));
 
@@ -57,7 +58,8 @@ public class OrderService {
 
         if (req.side() == OrderSide.BUY) {
             user.withdraw(order.totalAmount());                                  // ③ trừ tiền (trong bộ nhớ)
-        }        // (Lệnh BÁN: chưa kiểm tra số cổ phiếu đang có — để dành cho bài sau)
+        }
+        // (Lệnh BÁN: chưa kiểm tra số cổ phiếu đang có — để dành cho Ngày 5)
 
         orderRepository.save(order);                                             // ④ INSERT order
 
@@ -68,22 +70,31 @@ public class OrderService {
         return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance());
     }   // ⑤ hết hàm → COMMIT: Hibernate tự UPDATE số dư (dirty checking) + INSERT lệnh
 
-    /** Hủy lệnh đang chờ. Lệnh MUA bị hủy thì hoàn tiền vào ví — cũng trong 1 transaction. */
+    /**
+     * Hủy lệnh đang chờ. Lệnh MUA bị hủy thì hoàn tiền vào ví — cũng trong 1 transaction.
+     * Thứ tự khóa LUÔN là: users trước → orders sau (giống placeOrder) để tránh deadlock.
+     */
     @Transactional
     public PlaceOrderResponse cancelOrder(String username, Long orderId) {
-        Order order = orderRepository.findById(orderId)
-            .filter(o -> o.getUser().getUsername().equals(username))   // chỉ hủy được lệnh của chính mình
+        User user = lockUserOrThrow(username);                         // ① khóa ví
+        Order order = orderRepository.findByIdForUpdate(orderId)       // ② khóa lệnh, đọc trạng thái MỚI NHẤT
+            .filter(o -> o.getUser().getId().equals(user.getId()))     // chỉ hủy được lệnh của chính mình
             .orElseThrow(() -> new OrderNotFoundException(orderId));
 
         order.cancel();                                                // PENDING → CANCELLED (không phải PENDING thì lỗi)
         if (order.getSide() == OrderSide.BUY) {
-            order.getUser().deposit(order.totalAmount());              // hoàn tiền
+            user.deposit(order.totalAmount());                         // hoàn tiền
         }
-        return new PlaceOrderResponse(OrderResponse.from(order), order.getUser().getBalance());
+        return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance());
     }
 
     private User getUserOrThrow(String username) {
         return userRepository.findByUsername(username)
+            .orElseThrow(() -> new UserNotFoundException(username));
+    }
+
+    private User lockUserOrThrow(String username) {
+        return userRepository.findByUsernameForUpdate(username)
             .orElseThrow(() -> new UserNotFoundException(username));
     }
 }
