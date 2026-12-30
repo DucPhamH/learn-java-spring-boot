@@ -1,56 +1,70 @@
 package com.example.stock;
 
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StockService {
 
     private static final Logger log = LoggerFactory.getLogger(StockService.class);
 
-    // Dữ liệu dùng chung cho mọi request (cố ý), nên phải dùng ConcurrentHashMap
-    private final Map<String, Stock> store = new ConcurrentHashMap<>();
+    private final StockRepository repository;
 
-    public StockService() {
-        // Dữ liệu mẫu để mở app lên là có cái xem ngay
-        store.put("FPT", new Stock("FPT", 100_000));
-        store.put("VNM", new Stock("VNM", 60_000));
+    public StockService(StockRepository repository) {
+        this.repository = repository;
     }
 
-    public List<Stock> findAll() {
-        return List.copyOf(store.values());
+    @Transactional(readOnly = true)
+    public List<StockResponse> findAll() {
+        return repository.findAll(Sort.by("symbol")).stream()
+            .map(StockResponse::from)
+            .toList();
     }
 
-    public Stock findBySymbol(String symbol) {
-        return requireFound(symbol, store.get(symbol));
+    @Transactional(readOnly = true)
+    public StockResponse findBySymbol(String symbol) {
+        return StockResponse.from(getOrThrow(symbol));
     }
 
-    public Stock create(Stock stock) {
-        if (store.putIfAbsent(stock.symbol(), stock) != null) {
-            throw new DuplicateStockException(stock.symbol());
+    @Transactional
+    public StockResponse create(String symbol, long price) {
+        if (repository.existsBySymbol(symbol)) {
+            throw new DuplicateStockException(symbol);
         }
-        log.debug("Đã tạo mã {} giá {}", stock.symbol(), stock.price());
-        return stock;
+        try {
+            // saveAndFlush: gửi INSERT xuống DB ngay để bắt lỗi trùng tại đây
+            Stock saved = repository.saveAndFlush(new Stock(symbol, price));
+            log.debug("Đã tạo mã {} giá {}", symbol, price);
+            return StockResponse.from(saved);
+        } catch (DataIntegrityViolationException e) {
+            // Hai request cùng tạo một mã: cả hai qua được existsBySymbol,
+            // nhưng ràng buộc UNIQUE trong DB chỉ cho một request thắng
+            throw new DuplicateStockException(symbol);
+        }
     }
 
-    public Stock updatePrice(String symbol, long price) {
-        return requireFound(symbol,
-            store.computeIfPresent(symbol, (key, old) -> new Stock(key, price)));
+    @Transactional
+    public StockResponse updatePrice(String symbol, long price) {
+        Stock stock = getOrThrow(symbol);
+        stock.changePrice(price);
+        // Không cần gọi save(): cuối transaction Hibernate thấy object đã đổi
+        // và tự sinh câu UPDATE (dirty checking)
+        return StockResponse.from(stock);
     }
 
+    @Transactional
     public void delete(String symbol) {
-        requireFound(symbol, store.remove(symbol));
+        repository.delete(getOrThrow(symbol));
     }
 
-    private Stock requireFound(String symbol, Stock stock) {
-        if (stock == null) {
-            throw new StockNotFoundException(symbol);
-        }
-        return stock;
+    private Stock getOrThrow(String symbol) {
+        return repository.findBySymbol(symbol)
+            .orElseThrow(() -> new StockNotFoundException(symbol));
     }
 }

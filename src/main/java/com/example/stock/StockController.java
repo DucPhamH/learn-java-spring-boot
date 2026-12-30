@@ -26,23 +26,23 @@ public class StockController {
     }
 
     @GetMapping
-    public List<Stock> findAll() {
+    public List<StockResponse> findAll() {
         return service.findAll();
     }
 
     @GetMapping("/{symbol}")
-    public Stock findOne(@PathVariable String symbol) {
+    public StockResponse findOne(@PathVariable String symbol) {
         return service.findBySymbol(symbol);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Stock create(@Valid @RequestBody CreateStockRequest req) {
-        return service.create(new Stock(req.symbol(), req.price()));
+    public StockResponse create(@Valid @RequestBody CreateStockRequest req) {
+        return service.create(req.symbol(), req.price());
     }
 
     @PutMapping("/{symbol}")
-    public Stock update(@PathVariable String symbol,
+    public StockResponse update(@PathVariable String symbol,
                         @Valid @RequestBody UpdateStockRequest req) {
         return service.updatePrice(symbol, req.price());
     }
