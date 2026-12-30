@@ -1,0 +1,97 @@
+package com.example.stock;
+
+import java.time.Instant;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "orders")
+public class Order {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    // Nhiều lệnh thuộc về MỘT user. Cột khóa ngoại trong bảng orders là user_id
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id")
+    private User user;
+
+    // Nhiều lệnh cùng đặt cho MỘT mã cổ phiếu. Cột khóa ngoại là stock_id
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "stock_id")
+    private Stock stock;
+
+    // Lưu enum xuống DB dưới dạng chữ "BUY"/"SELL" (không phải số 0/1)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 4)
+    private OrderSide side;
+
+    @Column(nullable = false)
+    private int quantity;
+
+    @Column(nullable = false)
+    private long price;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private OrderStatus status;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    protected Order() {
+    }
+
+    public Order(User user, Stock stock, OrderSide side, int quantity, long price) {
+        this.user = user;
+        this.stock = stock;
+        this.side = side;
+        this.quantity = quantity;
+        this.price = price;
+        this.status = OrderStatus.PENDING;
+        this.createdAt = Instant.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public Stock getStock() {
+        return stock;
+    }
+
+    public OrderSide getSide() {
+        return side;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public long getPrice() {
+        return price;
+    }
+
+    public OrderStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+}
