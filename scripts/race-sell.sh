@@ -4,6 +4,8 @@
 #   bash scripts/race-sell.sh [N] [URL gốc]
 N=${1:-10}
 BASE=${2:-http://localhost:8080}
+# Tuần 4: phải đăng nhập lấy token trước, rồi gửi kèm header Authorization
+TOKEN=$(curl -s -X POST "$BASE/api/auth/login" -H "Content-Type: application/json"         -d '{"username":"an","password":"matkhau123"}' | grep -o '"accessToken":"[^"]*"' | cut -d'"' -f4)
 MARK=99999   # giá đánh dấu để nhận ra lệnh test
 psql() { docker exec stock-postgres psql -U stock -d stock -tA -c "$1"; }
 FPT_HOLDING="(SELECT h.id FROM holdings h JOIN users u ON u.id=h.user_id JOIN stocks s ON s.id=h.stock_id WHERE u.username='an' AND s.symbol='FPT')"
@@ -13,7 +15,7 @@ psql "UPDATE holdings SET quantity = 100 WHERE id = $FPT_HOLDING;" > /dev/null
 echo "an có 100 FPT. Bắn $N lệnh bán, mỗi lệnh 20 FPT → đúng ra chỉ được 5 lệnh."
 
 for i in $(seq 1 "$N"); do
-  curl -s -o /dev/null -w "%{http_code}\n" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo k-$RANDOM-$i)" -X POST "$BASE/api/users/an/orders" \
+  curl -s -o /dev/null -w "%{http_code}\n" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo k-$RANDOM-$i)" -H "Authorization: Bearer $TOKEN" -X POST "$BASE/api/me/orders" \
        -H "Content-Type: application/json" -d "{\"symbol\":\"FPT\",\"side\":\"SELL\",\"quantity\":20,\"price\":$MARK}" &
 done > /tmp/sell-codes.txt
 wait

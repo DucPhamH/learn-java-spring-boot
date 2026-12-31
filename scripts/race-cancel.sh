@@ -4,18 +4,20 @@
 #   bash scripts/race-cancel.sh [N] [URL gốc]
 N=${1:-5}
 BASE=${2:-http://localhost:8080}
+# Tuần 4: phải đăng nhập lấy token trước, rồi gửi kèm header Authorization
+TOKEN=$(curl -s -X POST "$BASE/api/auth/login" -H "Content-Type: application/json"         -d '{"username":"binh","password":"matkhau123"}' | grep -o '"accessToken":"[^"]*"' | cut -d'"' -f4)
 psql() { docker exec stock-postgres psql -U stock -d stock -tA -c "$1"; }
 
 psql "DELETE FROM orders WHERE user_id = (SELECT id FROM users WHERE username='binh') AND price = 10000000;" > /dev/null
 psql "UPDATE users SET balance = 50000000 WHERE username = 'binh';" > /dev/null
 
-ID=$(curl -s -X POST "$BASE/api/users/binh/orders" -H "Content-Type: application/json" -H "Idempotency-Key: cancel-test-$RANDOM-$RANDOM" \
+ID=$(curl -s -H "Authorization: Bearer $TOKEN" -X POST "$BASE/api/me/orders" -H "Content-Type: application/json" -H "Idempotency-Key: cancel-test-$RANDOM-$RANDOM" \
      -d '{"symbol":"FPT","side":"BUY","quantity":1,"price":10000000}' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
 echo "Đặt lệnh #$ID (10 triệu). Số dư sau khi đặt: $(psql "SELECT balance FROM users WHERE username='binh';")"
 echo "Bắn $N request hủy lệnh #$ID cùng lúc..."
 
 for i in $(seq 1 "$N"); do
-  curl -s -o /dev/null -w "%{http_code}\n" -X POST "$BASE/api/users/binh/orders/$ID/cancel" &
+  curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" -X POST "$BASE/api/me/orders/$ID/cancel" &
 done > /tmp/cancel-codes.txt
 wait
 

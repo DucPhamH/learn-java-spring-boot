@@ -5,7 +5,9 @@
 #          bash scripts/race.sh 10 http://localhost:8091
 N=${1:-10}
 BASE=${2:-http://localhost:8080}
-URL="$BASE/api/users/binh/orders"
+# Tuần 4: phải đăng nhập lấy token trước, rồi gửi kèm header Authorization
+TOKEN=$(curl -s -X POST "$BASE/api/auth/login" -H "Content-Type: application/json"         -d '{"username":"binh","password":"matkhau123"}' | grep -o '"accessToken":"[^"]*"' | cut -d'"' -f4)
+URL="$BASE/api/me/orders"
 BODY='{"symbol":"FPT","side":"BUY","quantity":1,"price":10000000}'   # mỗi lệnh = 10 triệu
 psql() { docker exec stock-postgres psql -U stock -d stock -tA -c "$1"; }
 
@@ -17,7 +19,7 @@ echo
 
 # 2. Bắn N request cùng lúc (dấu & = chạy nền, không chờ nhau)
 for i in $(seq 1 "$N"); do
-  curl -s -o /dev/null -w "%{http_code}\n" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo k-$RANDOM-$i)" -X POST "$URL" \
+  curl -s -o /dev/null -w "%{http_code}\n" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo k-$RANDOM-$i)" -H "Authorization: Bearer $TOKEN" -X POST "$URL" \
        -H "Content-Type: application/json" -d "$BODY" &
 done > /tmp/race-codes.txt
 wait

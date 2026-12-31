@@ -12,6 +12,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,42 +22,45 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Lệnh của CHÍNH người đang đăng nhập.
+ * Người dùng là ai → lấy từ token (jwt.getSubject()), KHÔNG lấy từ URL.
+ * → an không thể thao tác trên lệnh/ví của binh dù biết tên (chống IDOR).
+ */
 @RestController
-@RequestMapping("/api/users/{username}/orders")
-public class OrderController {
+@RequestMapping("/api/me/orders")
+public class MyOrderController {
 
     private final OrderService service;
     private final OrderPlacementService placementService;
 
-    public OrderController(OrderService service, OrderPlacementService placementService) {
+    public MyOrderController(OrderService service, OrderPlacementService placementService) {
         this.service = service;
         this.placementService = placementService;
     }
 
-    // POST /api/users/an/orders
-    //   Header: Idempotency-Key: <mã ngẫu nhiên do client tạo cho lần đặt lệnh này>
-    //   Body:   {"symbol":"FPT","side":"BUY","quantity":10,"price":100000}
-    // → 201 nếu tạo lệnh mới, 200 nếu đây là request gửi lặp (trả lại lệnh cũ)
+    // POST /api/me/orders   Header: Authorization: Bearer <token>, Idempotency-Key: <mã>
     @PostMapping
-    public ResponseEntity<PlaceOrderResponse> place(@PathVariable String username,
+    public ResponseEntity<PlaceOrderResponse> place(@AuthenticationPrincipal Jwt jwt,
                                                     @RequestHeader("Idempotency-Key") String idempotencyKey,
                                                     @Valid @RequestBody PlaceOrderRequest req) {
-        PlaceOrderResponse result = placementService.placeWithRetry(username, idempotencyKey, req);
+        PlaceOrderResponse result = placementService.placeWithRetry(jwt.getSubject(), idempotencyKey, req);
         HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(result);
     }
 
-    // POST /api/users/an/orders/5/cancel
+    // POST /api/me/orders/5/cancel
     @PostMapping("/{orderId}/cancel")
-    public PlaceOrderResponse cancel(@PathVariable String username, @PathVariable Long orderId) {
-        return service.cancelOrder(username, orderId);
+    public PlaceOrderResponse cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable Long orderId) {
+        // Lệnh không thuộc về người gọi → OrderService trả 404 (không tiết lộ lệnh đó có tồn tại)
+        return service.cancelOrder(jwt.getSubject(), orderId);
     }
 
-    // GET /api/users/an/orders?page=0&size=10
+    // GET /api/me/orders?page=0&size=10
     @GetMapping
-    public PageResponse<OrderResponse> findByUser(
-            @PathVariable String username,
+    public PageResponse<OrderResponse> myOrders(
+            @AuthenticationPrincipal Jwt jwt,
             @PageableDefault(size = 10, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
-        return service.findByUser(username, pageable);
+        return service.findByUser(jwt.getSubject(), pageable);
     }
 }

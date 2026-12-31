@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -17,6 +18,7 @@ import org.springframework.security.web.SecurityFilterChain;
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity   // bật @PreAuthorize trên từng hàm (Ngày 5)
 public class SecurityConfig {
 
     @Bean
@@ -36,6 +38,7 @@ public class SecurityConfig {
             // Quy tắc truy cập: đọc TỪ TRÊN XUỐNG, quy tắc đầu tiên khớp sẽ thắng
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/stocks/**").permitAll()   // ai cũng xem giá được
+                .requestMatchers("/api/stocks/**").hasRole("ADMIN")             // tạo / sửa / xóa mã: chỉ ADMIN (Ngày 5)
                 .requestMatchers("/api/auth/**").permitAll()                    // đăng ký, đăng nhập (Ngày 2–3)
                 .requestMatchers("/hello", "/time").permitAll()                 // bài tuần 1
                 .anyRequest().authenticated())                                   // còn lại: phải đăng nhập
