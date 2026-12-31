@@ -57,6 +57,11 @@ public class Holding {
         this.quantity -= qty;
     }
 
+    /** Nhận thêm cổ phiếu khi lệnh MUA khớp. */
+    public void add(int qty) {
+        this.quantity += qty;
+    }
+
     /** Trả lại cổ phiếu khi lệnh bán bị hủy. */
     public void release(int qty) {
         this.quantity += qty;

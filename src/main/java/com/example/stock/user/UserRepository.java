@@ -29,6 +29,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u FROM User u WHERE u.username = :username")
     Optional<User> findByUsernameForUpdate(@Param("username") String username);
 
+    // Khóa user theo id (khớp lệnh khóa ví của CẢ người mua và người bán, theo id tăng dần)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
+    @Query("SELECT u FROM User u WHERE u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") Long id);
+
     /**
      * Cách 3 (Ngày 4, để tham khảo — code chính đang dùng pessimistic lock):
      * trừ tiền bằng MỘT câu UPDATE có điều kiện, DB tự đảm bảo không ai chen ngang.

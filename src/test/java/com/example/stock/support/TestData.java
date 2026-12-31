@@ -2,6 +2,7 @@ package com.example.stock.support;
 
 import com.example.stock.holding.Holding;
 import com.example.stock.holding.HoldingRepository;
+import com.example.stock.stock.Stock;
 import com.example.stock.stock.StockRepository;
 import com.example.stock.user.Role;
 import com.example.stock.user.User;
@@ -34,6 +35,15 @@ public class TestData {
     public User newUser(long balance) {
         String name = "u_" + UUID.randomUUID().toString().substring(0, 8);
         return users.save(new User(name, balance, PASSWORD_HASH, Role.USER));
+    }
+
+    /**
+     * Mã cổ phiếu mới, tên ngẫu nhiên (vd "T3F9A1C2"). Test khớp lệnh PHẢI dùng mã riêng:
+     * nếu dùng chung FPT, lệnh của test này sẽ khớp nhầm với lệnh còn sót lại của test khác.
+     */
+    public Stock newStock(long price) {
+        String symbol = "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 7).toUpperCase();
+        return stocks.save(new Stock(symbol, price));
     }
 
     /** Cho user sở hữu sẵn một số cổ phiếu (để test lệnh bán). */
