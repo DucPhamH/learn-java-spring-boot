@@ -10,6 +10,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "users")
@@ -28,6 +29,11 @@ public class User {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    // Optimistic lock: Hibernate tự tăng số này mỗi lần dòng bị sửa,
+    // và chỉ ghi khi version trong DB vẫn bằng lúc đọc lên
+    @Version
+    private long version;
 
     protected User() {
     }

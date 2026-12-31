@@ -50,7 +50,7 @@ public class OrderService {
      */
     @Transactional
     public PlaceOrderResponse placeOrder(String username, PlaceOrderRequest req) {
-        User user = lockUserOrThrow(username);                                   // ① SELECT user ... FOR UPDATE
+        User user = lockUserOrThrow(username);                                   // ① SELECT user ... FOR NO KEY UPDATE
         Stock stock = stockRepository.findBySymbol(req.symbol().toUpperCase())   // ② SELECT stock
             .orElseThrow(() -> new StockNotFoundException(req.symbol()));
 

@@ -24,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService service;
+    private final OrderPlacementService placementService;
 
-    public OrderController(OrderService service) {
+    public OrderController(OrderService service, OrderPlacementService placementService) {
         this.service = service;
+        this.placementService = placementService;
     }
 
     // POST /api/users/an/orders  {"symbol":"FPT","side":"BUY","quantity":10,"price":100000}
@@ -34,7 +36,7 @@ public class OrderController {
     @ResponseStatus(HttpStatus.CREATED)
     public PlaceOrderResponse place(@PathVariable String username,
                                     @Valid @RequestBody PlaceOrderRequest req) {
-        return service.placeOrder(username, req);
+        return placementService.placeWithRetry(username, req);
     }
 
     // POST /api/users/an/orders/5/cancel
