@@ -9,6 +9,10 @@ app:
   cors:
     # Đọc từ biến môi trường FRONTEND_URL trên server
     allowed-origin: ${FRONTEND_URL}
+  jwt:
+    # Lấy từ biến môi trường, tuyệt đối không ghi vào Git
+    secret: ${JWT_SECRET}
+    access-token-ttl: 15m
 
 logging:
   level:

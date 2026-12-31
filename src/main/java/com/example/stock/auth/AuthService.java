@@ -1,5 +1,7 @@
 package com.example.stock.auth;
 
+import com.example.stock.auth.dto.LoginRequest;
+import com.example.stock.auth.dto.LoginResponse;
 import com.example.stock.auth.dto.RegisterRequest;
 import com.example.stock.auth.exception.UsernameTakenException;
 import com.example.stock.user.Role;
@@ -10,6 +12,7 @@ import com.example.stock.user.dto.UserResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +25,37 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    // Hash giả: dùng khi username không tồn tại, để vẫn tốn thời gian băm như khi sai mật khẩu
+    private final String dummyHash;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.dummyHash = passwordEncoder.encode("dummy-password-for-timing");
+    }
+
+    /**
+     * Đăng nhập: đúng username + mật khẩu → trả JWT.
+     * Sai username HAY sai mật khẩu đều trả CÙNG một lỗi, để kẻ xấu không dò được username nào có thật.
+     */
+    @Transactional(readOnly = true)
+    public LoginResponse login(LoginRequest req) {
+        var user = userRepository.findByUsername(req.username());
+
+        // Luôn chạy BCrypt dù user có tồn tại hay không → thời gian phản hồi như nhau
+        String hash = user.map(User::getPasswordHash).orElse(dummyHash);
+        boolean passwordOk = passwordEncoder.matches(req.password(), hash);
+
+        if (user.isEmpty() || !passwordOk) {
+            log.info("Đăng nhập thất bại: {}", req.username());
+            throw new BadCredentialsException("Sai tên đăng nhập hoặc mật khẩu");   // → 401
+        }
+
+        String token = jwtService.createAccessToken(user.get());
+        log.info("Đăng nhập thành công: {}", req.username());
+        return new LoginResponse(token, "Bearer", jwtService.accessTokenTtl().toSeconds());
     }
 
     @Transactional

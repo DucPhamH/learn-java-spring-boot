@@ -1,5 +1,7 @@
 package com.example.stock.auth;
 
+import com.example.stock.auth.dto.LoginRequest;
+import com.example.stock.auth.dto.LoginResponse;
 import com.example.stock.auth.dto.RegisterRequest;
 import com.example.stock.user.dto.UserResponse;
 
@@ -20,6 +22,13 @@ public class AuthController {
 
     public AuthController(AuthService authService) {
         this.authService = authService;
+    }
+
+    // POST /api/auth/login  {"username":"binh","password":"matkhau123"}
+    // → {"accessToken":"eyJ...","tokenType":"Bearer","expiresIn":900}
+    @PostMapping("/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest req) {
+        return authService.login(req);
     }
 
     // POST /api/auth/register  {"username":"chi","password":"matkhau123"}
