@@ -6,6 +6,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import com.example.stock.holding.HoldingRepository;
 import com.example.stock.order.OrderPlacementService;
+import com.example.stock.order.OrderService;
 import com.example.stock.order.OrderRepository;
 import com.example.stock.order.OrderSide;
 import com.example.stock.order.OrderStatus;
@@ -38,6 +39,7 @@ class MatchingServiceTest {
     @Autowired HoldingRepository holdingRepository;
     @Autowired TradeRepository tradeRepository;
     @Autowired TestData testData;
+    @Autowired OrderService orderService;
 
     Stock stock;
 
@@ -133,6 +135,20 @@ class MatchingServiceTest {
 
         PlaceOrderResponse lower = place(u, OrderSide.BUY, 10, 99_000);    // thấp hơn giá bán của mình → hợp lệ
         assertThat(lower.order().status()).isEqualTo(OrderStatus.PENDING);
+    }
+
+    @Test
+    void cancelBuyAfterPartialMatch_refundsOnlyUnmatchedPart() {
+        place(seller(30), OrderSide.SELL, 30, 100_000);                    // chỉ có 30 cổ phiếu để bán
+        User chi = buyer(50_000_000);
+        PlaceOrderResponse buy = place(chi, OrderSide.BUY, 100, 100_000);  // giữ 10 triệu, khớp được 30
+        assertThat(buy.order().status()).isEqualTo(OrderStatus.PARTIALLY_FILLED);
+
+        orderService.cancelOrder(chi.getUsername(), buy.order().id());
+
+        // 3 triệu đã trả cho 30 cổ phiếu; chỉ 70 × 100.000 = 7 triệu được hoàn
+        assertThat(testData.balanceOf(chi.getUsername())).isEqualTo(47_000_000);
+        assertThat(sharesOf(chi)).isEqualTo(30);
     }
 
     // ---- helpers ----
