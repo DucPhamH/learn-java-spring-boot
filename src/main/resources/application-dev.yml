@@ -18,6 +18,7 @@ app:
     # HS256 cần ít nhất 32 ký tự (256 bit).
     secret: dev-only-secret-change-me-0123456789abcdef
     access-token-ttl: 15m
+    refresh-token-ttl: 7d
 
 logging:
   level:

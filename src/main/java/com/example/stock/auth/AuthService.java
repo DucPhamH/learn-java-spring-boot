@@ -25,22 +25,23 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     // Hash giả: dùng khi username không tồn tại, để vẫn tốn thời gian băm như khi sai mật khẩu
     private final String dummyHash;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
         this.dummyHash = passwordEncoder.encode("dummy-password-for-timing");
     }
 
     /**
-     * Đăng nhập: đúng username + mật khẩu → trả JWT.
+     * Đăng nhập: đúng username + mật khẩu → trả access token (JWT) + refresh token.
      * Sai username HAY sai mật khẩu đều trả CÙNG một lỗi, để kẻ xấu không dò được username nào có thật.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public LoginResponse login(LoginRequest req) {
         var user = userRepository.findByUsername(req.username());
 
@@ -53,9 +54,8 @@ public class AuthService {
             throw new BadCredentialsException("Sai tên đăng nhập hoặc mật khẩu");   // → 401
         }
 
-        String token = jwtService.createAccessToken(user.get());
         log.info("Đăng nhập thành công: {}", req.username());
-        return new LoginResponse(token, "Bearer", jwtService.accessTokenTtl().toSeconds());
+        return refreshTokenService.issueTokens(user.get());    // access token + refresh token (lưu bản băm)
     }
 
     @Transactional
