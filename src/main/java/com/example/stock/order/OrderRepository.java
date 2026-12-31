@@ -37,6 +37,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @EntityGraph(attributePaths = "stock")
     Page<Order> findByUser_Username(String username, Pageable pageable);
 
+    // Tìm lệnh đã tạo bằng Idempotency-Key (lấy kèm stock để trả response)
+    @EntityGraph(attributePaths = "stock")
+    Optional<Order> findByUser_IdAndIdempotencyKey(Long userId, String idempotencyKey);
+
     // Đọc lệnh VÀ khóa dòng đó. Trên PostgreSQL, Hibernate sinh:
     //   SELECT ... FROM orders WHERE id = ? FOR NO KEY UPDATE
     @Lock(LockModeType.PESSIMISTIC_WRITE)

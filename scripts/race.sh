@@ -17,7 +17,7 @@ echo
 
 # 2. Bắn N request cùng lúc (dấu & = chạy nền, không chờ nhau)
 for i in $(seq 1 "$N"); do
-  curl -s -o /dev/null -w "%{http_code}\n" -X POST "$URL" \
+  curl -s -o /dev/null -w "%{http_code}\n" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo k-$RANDOM-$i)" -X POST "$URL" \
        -H "Content-Type: application/json" -d "$BODY" &
 done > /tmp/race-codes.txt
 wait

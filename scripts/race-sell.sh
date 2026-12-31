@@ -13,7 +13,7 @@ psql "UPDATE holdings SET quantity = 100 WHERE id = $FPT_HOLDING;" > /dev/null
 echo "an có 100 FPT. Bắn $N lệnh bán, mỗi lệnh 20 FPT → đúng ra chỉ được 5 lệnh."
 
 for i in $(seq 1 "$N"); do
-  curl -s -o /dev/null -w "%{http_code}\n" -X POST "$BASE/api/users/an/orders" \
+  curl -s -o /dev/null -w "%{http_code}\n" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo k-$RANDOM-$i)" -X POST "$BASE/api/users/an/orders" \
        -H "Content-Type: application/json" -d "{\"symbol\":\"FPT\",\"side\":\"SELL\",\"quantity\":20,\"price\":$MARK}" &
 done > /tmp/sell-codes.txt
 wait

@@ -9,7 +9,7 @@ psql() { docker exec stock-postgres psql -U stock -d stock -tA -c "$1"; }
 psql "DELETE FROM orders WHERE user_id = (SELECT id FROM users WHERE username='binh') AND price = 10000000;" > /dev/null
 psql "UPDATE users SET balance = 50000000 WHERE username = 'binh';" > /dev/null
 
-ID=$(curl -s -X POST "$BASE/api/users/binh/orders" -H "Content-Type: application/json" \
+ID=$(curl -s -X POST "$BASE/api/users/binh/orders" -H "Content-Type: application/json" -H "Idempotency-Key: cancel-test-$RANDOM-$RANDOM" \
      -d '{"symbol":"FPT","side":"BUY","quantity":1,"price":10000000}' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
 echo "Đặt lệnh #$ID (10 triệu). Số dư sau khi đặt: $(psql "SELECT balance FROM users WHERE username='binh';")"
 echo "Bắn $N request hủy lệnh #$ID cùng lúc..."

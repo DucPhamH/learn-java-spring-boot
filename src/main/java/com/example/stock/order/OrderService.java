@@ -10,6 +10,7 @@ import com.example.stock.stock.exception.StockNotFoundException;
 import com.example.stock.order.dto.OrderResponse;
 import com.example.stock.order.dto.PlaceOrderRequest;
 import com.example.stock.order.dto.PlaceOrderResponse;
+import com.example.stock.order.exception.IdempotencyKeyReusedException;
 import com.example.stock.order.exception.OrderNotFoundException;
 import com.example.stock.user.User;
 import com.example.stock.user.UserRepository;
@@ -60,12 +61,20 @@ public class OrderService {
      * Bất kỳ bước nào ném exception → ROLLBACK toàn bộ.
      */
     @Transactional
-    public PlaceOrderResponse placeOrder(String username, PlaceOrderRequest req) {
+    public PlaceOrderResponse placeOrder(String username, String idempotencyKey, PlaceOrderRequest req) {
         User user = lockUserOrThrow(username);                                   // ① khóa users
+
+        // ①b Đã có lệnh với key này chưa? Kiểm tra SAU KHI khóa ví → hai request cùng key
+        //     của cùng một người phải xếp hàng, request sau chắc chắn thấy lệnh request trước vừa tạo.
+        var existing = orderRepository.findByUser_IdAndIdempotencyKey(user.getId(), idempotencyKey);
+        if (existing.isPresent()) {
+            return replay(existing.get(), idempotencyKey, req, user);
+        }
+
         Stock stock = stockRepository.findBySymbol(req.symbol().toUpperCase())   // ② đọc mã (không cần khóa)
             .orElseThrow(() -> new StockNotFoundException(req.symbol()));
 
-        Order order = new Order(user, stock, req.side(), req.quantity(), req.price());
+        Order order = new Order(user, stock, req.side(), req.quantity(), req.price(), idempotencyKey);
 
         if (req.side() == OrderSide.BUY) {
             user.withdraw(order.totalAmount());                                  // ③ MUA: trừ tiền
@@ -80,7 +89,7 @@ public class OrderService {
             username, req.side(), stock.getSymbol(), req.quantity(), req.price(),
             order.totalAmount(), user.getBalance());
 
-        return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance());
+        return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance(), false);
     }   // ⑤ COMMIT → Hibernate tự UPDATE users / holdings (dirty checking) + INSERT orders, trả mọi khóa
 
     /**
@@ -102,7 +111,25 @@ public class OrderService {
             lockHoldingOrThrow(user, order.getStock(), 0)              // ③ khóa holdings
                 .release(order.getQuantity());                         //    trả cổ phiếu
         }
-        return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance());
+        return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance(), false);
+    }
+
+    /** Tìm lệnh đã tạo bằng key (dùng khi DB báo trùng key — xem OrderPlacementService). */
+    @Transactional(readOnly = true)
+    public PlaceOrderResponse findReplay(String username, String idempotencyKey, PlaceOrderRequest req) {
+        User user = getUserOrThrow(username);
+        Order order = orderRepository.findByUser_IdAndIdempotencyKey(user.getId(), idempotencyKey)
+            .orElseThrow(() -> new IllegalStateException("Không tìm thấy lệnh với key " + idempotencyKey));
+        return replay(order, idempotencyKey, req, user);
+    }
+
+    /** Trả lại lệnh cũ cho request gửi lặp. Cùng key nhưng khác nội dung → 422. */
+    private PlaceOrderResponse replay(Order order, String key, PlaceOrderRequest req, User user) {
+        if (!order.sameRequestAs(req.symbol(), req.side(), req.quantity(), req.price())) {
+            throw new IdempotencyKeyReusedException(key);
+        }
+        log.info("{} gửi lặp Idempotency-Key {} → trả lại lệnh #{}", user.getUsername(), key, order.getId());
+        return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance(), true);
     }
 
     private User getUserOrThrow(String username) {

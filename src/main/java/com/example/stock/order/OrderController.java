@@ -11,12 +11,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,12 +32,17 @@ public class OrderController {
         this.placementService = placementService;
     }
 
-    // POST /api/users/an/orders  {"symbol":"FPT","side":"BUY","quantity":10,"price":100000}
+    // POST /api/users/an/orders
+    //   Header: Idempotency-Key: <mã ngẫu nhiên do client tạo cho lần đặt lệnh này>
+    //   Body:   {"symbol":"FPT","side":"BUY","quantity":10,"price":100000}
+    // → 201 nếu tạo lệnh mới, 200 nếu đây là request gửi lặp (trả lại lệnh cũ)
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public PlaceOrderResponse place(@PathVariable String username,
-                                    @Valid @RequestBody PlaceOrderRequest req) {
-        return placementService.placeWithRetry(username, req);
+    public ResponseEntity<PlaceOrderResponse> place(@PathVariable String username,
+                                                    @RequestHeader("Idempotency-Key") String idempotencyKey,
+                                                    @Valid @RequestBody PlaceOrderRequest req) {
+        PlaceOrderResponse result = placementService.placeWithRetry(username, idempotencyKey, req);
+        HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
+        return ResponseEntity.status(status).body(result);
     }
 
     // POST /api/users/an/orders/5/cancel

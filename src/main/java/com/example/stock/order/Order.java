@@ -54,10 +54,14 @@ public class Order {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    // Mã client gửi kèm (header Idempotency-Key) để gửi lại không tạo lệnh trùng
+    @Column(name = "idempotency_key", length = 64, updatable = false)
+    private String idempotencyKey;
+
     protected Order() {
     }
 
-    public Order(User user, Stock stock, OrderSide side, int quantity, long price) {
+    public Order(User user, Stock stock, OrderSide side, int quantity, long price, String idempotencyKey) {
         this.user = user;
         this.stock = stock;
         this.side = side;
@@ -65,6 +69,15 @@ public class Order {
         this.price = price;
         this.status = OrderStatus.PENDING;
         this.createdAt = Instant.now();
+        this.idempotencyKey = idempotencyKey;
+    }
+
+    /** Request gửi lại có cùng nội dung với lệnh đã tạo không? (cùng key mà khác nội dung = lỗi client) */
+    public boolean sameRequestAs(String symbol, OrderSide side, int quantity, long price) {
+        return this.stock.getSymbol().equalsIgnoreCase(symbol)
+            && this.side == side
+            && this.quantity == quantity
+            && this.price == price;
     }
 
     // Tổng tiền của lệnh = khối lượng × giá. multiplyExact ném lỗi nếu tràn số
