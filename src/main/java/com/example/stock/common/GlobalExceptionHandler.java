@@ -3,6 +3,7 @@ package com.example.stock.common;
 import com.example.stock.auth.exception.UsernameTakenException;
 import com.example.stock.holding.exception.InsufficientSharesException;
 import com.example.stock.order.exception.IdempotencyKeyReusedException;
+import com.example.stock.order.exception.SelfTradeException;
 import com.example.stock.order.exception.InvalidIdempotencyKeyException;
 import com.example.stock.stock.exception.StockNotFoundException;
 import com.example.stock.stock.exception.DuplicateStockException;
@@ -79,6 +80,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IdempotencyKeyReusedException.class)
     public ProblemDetail handleKeyReused(IdempotencyKeyReusedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    }
+
+    @ExceptionHandler(SelfTradeException.class)
+    public ProblemDetail handleSelfTrade(SelfTradeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
     }
 

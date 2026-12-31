@@ -1,5 +1,7 @@
 package com.example.stock.order;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -47,4 +49,46 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findByIdForUpdate(@Param("id") Long id);
+
+    // ===== Sổ lệnh (Tuần 6, Ngày 3) =====
+    // Trả về BookEntry (projection) chứ không phải entity: luôn đọc dữ liệu mới nhất từ DB.
+    // Dùng index idx_orders_book (stock_id, side, status, price, created_at).
+
+    /** Lệnh MUA tốt nhất: giá CAO nhất trước, cùng giá thì đặt TRƯỚC trước. Gọi với PageRequest.of(0, 1). */
+    @Query("""
+        SELECT new com.example.stock.order.BookEntry(o.id, o.user.id, o.price)
+        FROM Order o
+        WHERE o.stock.id = :stockId AND o.side = com.example.stock.order.OrderSide.BUY AND o.status IN :open
+        ORDER BY o.price DESC, o.createdAt ASC, o.id ASC
+        """)
+    List<BookEntry> findBestBuys(@Param("stockId") Long stockId,
+                                 @Param("open") Collection<OrderStatus> open, Pageable onlyFirst);
+
+    /** Lệnh BÁN tốt nhất: giá THẤP nhất trước, cùng giá thì đặt TRƯỚC trước. */
+    @Query("""
+        SELECT new com.example.stock.order.BookEntry(o.id, o.user.id, o.price)
+        FROM Order o
+        WHERE o.stock.id = :stockId AND o.side = com.example.stock.order.OrderSide.SELL AND o.status IN :open
+        ORDER BY o.price ASC, o.createdAt ASC, o.id ASC
+        """)
+    List<BookEntry> findBestSells(@Param("stockId") Long stockId,
+                                  @Param("open") Collection<OrderStatus> open, Pageable onlyFirst);
+
+    /** User này có lệnh BÁN đang mở với giá ≤ giá mua mới không? (có → lệnh mua mới sẽ tự khớp với chính mình) */
+    @Query("""
+        SELECT COUNT(o) > 0 FROM Order o
+        WHERE o.user.id = :userId AND o.stock.id = :stockId AND o.status IN :open
+          AND o.side = com.example.stock.order.OrderSide.SELL AND o.price <= :price
+        """)
+    boolean existsOwnSellAtOrBelow(@Param("userId") Long userId, @Param("stockId") Long stockId,
+                                   @Param("price") long price, @Param("open") Collection<OrderStatus> open);
+
+    /** User này có lệnh MUA đang mở với giá ≥ giá bán mới không? */
+    @Query("""
+        SELECT COUNT(o) > 0 FROM Order o
+        WHERE o.user.id = :userId AND o.stock.id = :stockId AND o.status IN :open
+          AND o.side = com.example.stock.order.OrderSide.BUY AND o.price >= :price
+        """)
+    boolean existsOwnBuyAtOrAbove(@Param("userId") Long userId, @Param("stockId") Long stockId,
+                                  @Param("price") long price, @Param("open") Collection<OrderStatus> open);
 }

@@ -44,7 +44,7 @@ public class MyOrderController {
     public ResponseEntity<PlaceOrderResponse> place(@AuthenticationPrincipal Jwt jwt,
                                                     @RequestHeader("Idempotency-Key") String idempotencyKey,
                                                     @Valid @RequestBody PlaceOrderRequest req) {
-        PlaceOrderResponse result = placementService.placeWithRetry(jwt.getSubject(), idempotencyKey, req);
+        PlaceOrderResponse result = placementService.place(jwt.getSubject(), idempotencyKey, req);   // đặt + khớp
         HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(result);
     }

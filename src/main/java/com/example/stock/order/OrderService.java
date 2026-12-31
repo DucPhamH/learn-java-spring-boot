@@ -12,6 +12,7 @@ import com.example.stock.order.dto.PlaceOrderRequest;
 import com.example.stock.order.dto.PlaceOrderResponse;
 import com.example.stock.order.exception.IdempotencyKeyReusedException;
 import com.example.stock.order.exception.OrderNotFoundException;
+import com.example.stock.order.exception.SelfTradeException;
 import com.example.stock.user.User;
 import com.example.stock.user.UserRepository;
 import com.example.stock.user.exception.UserNotFoundException;
@@ -24,7 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * THỨ TỰ KHÓA (mọi hàm phải theo, để không bao giờ deadlock):
- *     users  →  orders  →  holdings
+ *     stocks  →  users  →  orders  →  holdings      (mỗi bảng: id tăng dần)
+ * Chỉ bộ khớp (MatchingService) khóa stocks; đặt / hủy lệnh bắt đầu từ users.
  */
 @Service
 public class OrderService {
@@ -74,6 +76,8 @@ public class OrderService {
         Stock stock = stockRepository.findBySymbol(req.symbol().toUpperCase())   // ② đọc mã (không cần khóa)
             .orElseThrow(() -> new StockNotFoundException(req.symbol()));
 
+        rejectSelfTrade(user, stock, req);                                       // ②b lệnh mới không được khớp với lệnh của chính mình
+
         Order order = new Order(user, stock, req.side(), req.quantity(), req.price(), idempotencyKey);
 
         if (req.side() == OrderSide.BUY) {
@@ -113,6 +117,30 @@ public class OrderService {
                 .release(order.remaining());                           //    trả cổ phiếu chưa khớp
         }
         return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance(), false);
+    }
+
+    /** Đọc lại lệnh + số dư sau khi bộ khớp chạy (trạng thái có thể đã đổi thành FILLED / PARTIALLY_FILLED). */
+    @Transactional(readOnly = true)
+    public PlaceOrderResponse reload(String username, Long orderId) {
+        User user = getUserOrThrow(username);
+        Order order = orderRepository.findById(orderId)
+            .filter(o -> o.getUser().getId().equals(user.getId()))
+            .orElseThrow(() -> new OrderNotFoundException(orderId));
+        return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance(), false);
+    }
+
+    /**
+     * Chặn tự khớp (self-trade): an đang có lệnh BÁN FPT giá 100.000 mà lại đặt MUA FPT giá ≥ 100.000
+     * → hai lệnh của an sẽ khớp với nhau, tạo khối lượng giao dịch giả. Kiểm tra SAU KHI khóa ví,
+     * nên hai lệnh của cùng một người không thể cùng lọt qua.
+     */
+    private void rejectSelfTrade(User user, Stock stock, PlaceOrderRequest req) {
+        boolean wouldCross = req.side() == OrderSide.BUY
+            ? orderRepository.existsOwnSellAtOrBelow(user.getId(), stock.getId(), req.price(), OrderStatus.OPEN)
+            : orderRepository.existsOwnBuyAtOrAbove(user.getId(), stock.getId(), req.price(), OrderStatus.OPEN);
+        if (wouldCross) {
+            throw new SelfTradeException(stock.getSymbol());
+        }
     }
 
     /** Tìm lệnh đã tạo bằng key (dùng khi DB báo trùng key — xem OrderPlacementService). */

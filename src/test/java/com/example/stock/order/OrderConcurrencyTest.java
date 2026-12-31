@@ -47,9 +47,10 @@ class OrderConcurrencyTest {
     @Test
     void tenParallelBuys_neverSpendMoreThanBalance() throws Exception {
         User u = testData.newUser(50_000_000);                        // 50 triệu, mỗi lệnh 10 triệu → đúng 5 lệnh
-        var req = new PlaceOrderRequest("FPT", OrderSide.BUY, 1, 10_000_000);
+        String symbol = testData.newStock(100_000).getSymbol();       // mã riêng: không khớp nhầm lệnh của test khác
+        var req = new PlaceOrderRequest(symbol, OrderSide.BUY, 1, 10_000_000);
 
-        List<Object> results = runConcurrently(10, () -> placementService.placeWithRetry(u.getUsername(), newKey(), req));
+        List<Object> results = runConcurrently(10, () -> placementService.place(u.getUsername(), newKey(), req));
 
         assertThat(count(results, PlaceOrderResponse.class)).as(summary(results)).isEqualTo(5);
         assertThat(count(results, InsufficientBalanceException.class)).as(summary(results)).isEqualTo(5);
@@ -59,10 +60,11 @@ class OrderConcurrencyTest {
     @Test
     void tenParallelSells_neverSellMoreThanHeld() throws Exception {
         User u = testData.newUser(0);
-        testData.giveShares(u, "FPT", 100);                           // có 100 FPT, mỗi lệnh bán 20 → đúng 5 lệnh
-        var req = new PlaceOrderRequest("FPT", OrderSide.SELL, 20, 99_999);
+        String symbol = testData.newStock(100_000).getSymbol();
+        testData.giveShares(u, symbol, 100);                          // có 100 cổ phiếu, mỗi lệnh bán 20 → đúng 5 lệnh
+        var req = new PlaceOrderRequest(symbol, OrderSide.SELL, 20, 99_999);
 
-        List<Object> results = runConcurrently(10, () -> placementService.placeWithRetry(u.getUsername(), newKey(), req));
+        List<Object> results = runConcurrently(10, () -> placementService.place(u.getUsername(), newKey(), req));
 
         assertThat(count(results, PlaceOrderResponse.class)).as(summary(results)).isEqualTo(5);
         assertThat(count(results, InsufficientSharesException.class)).as(summary(results)).isEqualTo(5);
@@ -73,10 +75,11 @@ class OrderConcurrencyTest {
     @Test
     void tenParallelRequestsWithSameKey_createExactlyOneOrder() throws Exception {
         User u = testData.newUser(50_000_000);
-        var req = new PlaceOrderRequest("FPT", OrderSide.BUY, 1, 10_000_000);
+        String symbol = testData.newStock(100_000).getSymbol();
+        var req = new PlaceOrderRequest(symbol, OrderSide.BUY, 1, 10_000_000);
         String sameKey = newKey();
 
-        List<Object> results = runConcurrently(10, () -> placementService.placeWithRetry(u.getUsername(), sameKey, req));
+        List<Object> results = runConcurrently(10, () -> placementService.place(u.getUsername(), sameKey, req));
 
         List<PlaceOrderResponse> responses = results.stream()
             .filter(PlaceOrderResponse.class::isInstance).map(PlaceOrderResponse.class::cast).toList();

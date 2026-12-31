@@ -2,6 +2,7 @@ package com.example.stock.order;
 
 import com.example.stock.order.dto.PlaceOrderRequest;
 import com.example.stock.order.dto.PlaceOrderResponse;
+import com.example.stock.matching.MatchingService;
 import com.example.stock.order.exception.InvalidIdempotencyKeyException;
 
 import org.slf4j.Logger;
@@ -28,9 +29,35 @@ public class OrderPlacementService {
     private static final int MAX_ATTEMPTS = 5;
 
     private final OrderService orderService;
+    private final MatchingService matchingService;
 
-    public OrderPlacementService(OrderService orderService) {
+    public OrderPlacementService(OrderService orderService, MatchingService matchingService) {
         this.orderService = orderService;
+        this.matchingService = matchingService;
+    }
+
+    /**
+     * Đặt lệnh rồi KHỚP (Tuần 6, Ngày 3) — hai transaction nối tiếp:
+     *   ① placeOrder: giữ tiền / cổ phiếu, lưu lệnh → COMMIT (lệnh đã chắc chắn tồn tại)
+     *   ② match: khóa mã cổ phiếu, khớp mọi cặp lệnh chéo giá → COMMIT
+     * Tách hai vì thứ tự khóa khác nhau (① bắt đầu từ users, ② bắt đầu từ stocks).
+     */
+    public PlaceOrderResponse place(String username, String idempotencyKey, PlaceOrderRequest req) {
+        PlaceOrderResponse placed = placeWithRetry(username, idempotencyKey, req);
+        if (placed.replayed()) {
+            return placed;                                   // gửi lặp: lệnh đã khớp (hoặc không) từ lần đầu
+        }
+        try {
+            if (matchingService.match(placed.order().symbol()).isEmpty()) {
+                return placed;                               // không khớp gì → response vẫn đúng
+            }
+        } catch (RuntimeException e) {
+            // Lệnh ĐÃ được lưu an toàn ở ①. Khớp lỗi (vd chờ khóa quá lâu) không làm mất lệnh:
+            // bộ khớp quét CẢ sổ lệnh, nên lần đặt lệnh tiếp theo của mã này sẽ khớp nốt.
+            log.warn("Khớp {} lỗi, lệnh #{} vẫn chờ: {}", placed.order().symbol(), placed.order().id(), e.toString());
+            return placed;
+        }
+        return orderService.reload(username, placed.order().id());   // trạng thái + số dư SAU khi khớp
     }
 
     public PlaceOrderResponse placeWithRetry(String username, String idempotencyKey, PlaceOrderRequest req) {

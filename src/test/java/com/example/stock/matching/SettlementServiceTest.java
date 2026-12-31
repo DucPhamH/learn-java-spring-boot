@@ -144,8 +144,9 @@ class SettlementServiceTest {
     void sameUserOnBothSides_refused() {
         testData.giveShares(buyer, stock.getSymbol(), 10);
         BookEntry sell = place(buyer, OrderSide.SELL, 10, 100_000);
-        BookEntry buy = place(buyer, OrderSide.BUY, 10, 100_000);
+        BookEntry buy = place(buyer, OrderSide.BUY, 10, 99_000);   // không chéo giá → được đặt (chéo giá bị chặn từ Ngày 3)
 
+        // Lớp chặn thứ hai: dù ai đó gọi settle với hai lệnh của cùng một người, settle vẫn từ chối
         assertThatThrownBy(() -> settlement.settle(buy, sell)).isInstanceOf(IllegalStateException.class);
     }
 
