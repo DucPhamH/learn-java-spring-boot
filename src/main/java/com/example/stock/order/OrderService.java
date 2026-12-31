@@ -1,6 +1,9 @@
 package com.example.stock.order;
 
 import com.example.stock.common.PageResponse;
+import com.example.stock.holding.Holding;
+import com.example.stock.holding.HoldingRepository;
+import com.example.stock.holding.exception.InsufficientSharesException;
 import com.example.stock.stock.Stock;
 import com.example.stock.stock.StockRepository;
 import com.example.stock.stock.exception.StockNotFoundException;
@@ -18,6 +21,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * THỨ TỰ KHÓA (mọi hàm phải theo, để không bao giờ deadlock):
+ *     users  →  orders  →  holdings
+ */
 @Service
 public class OrderService {
 
@@ -26,13 +33,16 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
     private final StockRepository stockRepository;
+    private final HoldingRepository holdingRepository;
 
     public OrderService(OrderRepository orderRepository,
                         UserRepository userRepository,
-                        StockRepository stockRepository) {
+                        StockRepository stockRepository,
+                        HoldingRepository holdingRepository) {
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
         this.stockRepository = stockRepository;
+        this.holdingRepository = holdingRepository;
     }
 
     @Transactional(readOnly = true)
@@ -44,46 +54,53 @@ public class OrderService {
     }
 
     /**
-     * Đặt lệnh. Với lệnh MUA: trừ tiền ví + tạo lệnh phải CÙNG thành công hoặc CÙNG hủy.
-     * Bất kỳ bước nào ném exception → @Transactional ROLLBACK toàn bộ, tiền không bị mất.
-     * Ví bị KHÓA từ bước ① đến lúc COMMIT → các lệnh khác vào cùng ví phải xếp hàng.
+     * Đặt lệnh, tất cả trong 1 transaction:
+     *  - MUA: trừ tiền ví
+     *  - BÁN: giữ lại cổ phiếu trong danh mục (không đủ thì lỗi 422)
+     * Bất kỳ bước nào ném exception → ROLLBACK toàn bộ.
      */
     @Transactional
     public PlaceOrderResponse placeOrder(String username, PlaceOrderRequest req) {
-        User user = lockUserOrThrow(username);                                   // ① SELECT user ... FOR NO KEY UPDATE
-        Stock stock = stockRepository.findBySymbol(req.symbol().toUpperCase())   // ② SELECT stock
+        User user = lockUserOrThrow(username);                                   // ① khóa users
+        Stock stock = stockRepository.findBySymbol(req.symbol().toUpperCase())   // ② đọc mã (không cần khóa)
             .orElseThrow(() -> new StockNotFoundException(req.symbol()));
 
         Order order = new Order(user, stock, req.side(), req.quantity(), req.price());
 
         if (req.side() == OrderSide.BUY) {
-            user.withdraw(order.totalAmount());                                  // ③ trừ tiền (trong bộ nhớ)
+            user.withdraw(order.totalAmount());                                  // ③ MUA: trừ tiền
+        } else {
+            lockHoldingOrThrow(user, stock, req.quantity())                      // ③ BÁN: khóa holdings
+                .reserve(req.quantity());                                        //    rồi giữ lại cổ phiếu
         }
-        // (Lệnh BÁN: chưa kiểm tra số cổ phiếu đang có — để dành cho Ngày 5)
 
-        orderRepository.save(order);                                             // ④ INSERT order
+        orderRepository.save(order);                                             // ④ INSERT lệnh mới (không cần khóa)
 
         log.info("{} đặt lệnh {} {} {} x {} = {}, số dư còn {}",
             username, req.side(), stock.getSymbol(), req.quantity(), req.price(),
             order.totalAmount(), user.getBalance());
 
         return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance());
-    }   // ⑤ hết hàm → COMMIT: Hibernate tự UPDATE số dư (dirty checking) + INSERT lệnh
+    }   // ⑤ COMMIT → Hibernate tự UPDATE users / holdings (dirty checking) + INSERT orders, trả mọi khóa
 
     /**
-     * Hủy lệnh đang chờ. Lệnh MUA bị hủy thì hoàn tiền vào ví — cũng trong 1 transaction.
-     * Thứ tự khóa LUÔN là: users trước → orders sau (giống placeOrder) để tránh deadlock.
+     * Hủy lệnh đang chờ:
+     *  - MUA bị hủy: hoàn tiền vào ví
+     *  - BÁN bị hủy: trả cổ phiếu về danh mục
      */
     @Transactional
     public PlaceOrderResponse cancelOrder(String username, Long orderId) {
-        User user = lockUserOrThrow(username);                         // ① khóa ví
-        Order order = orderRepository.findByIdForUpdate(orderId)       // ② khóa lệnh, đọc trạng thái MỚI NHẤT
+        User user = lockUserOrThrow(username);                         // ① khóa users
+        Order order = orderRepository.findByIdForUpdate(orderId)       // ② khóa orders, đọc trạng thái MỚI NHẤT
             .filter(o -> o.getUser().getId().equals(user.getId()))     // chỉ hủy được lệnh của chính mình
             .orElseThrow(() -> new OrderNotFoundException(orderId));
 
         order.cancel();                                                // PENDING → CANCELLED (không phải PENDING thì lỗi)
         if (order.getSide() == OrderSide.BUY) {
             user.deposit(order.totalAmount());                         // hoàn tiền
+        } else {
+            lockHoldingOrThrow(user, order.getStock(), 0)              // ③ khóa holdings
+                .release(order.getQuantity());                         //    trả cổ phiếu
         }
         return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance());
     }
@@ -96,5 +113,11 @@ public class OrderService {
     private User lockUserOrThrow(String username) {
         return userRepository.findByUsernameForUpdate(username)
             .orElseThrow(() -> new UserNotFoundException(username));
+    }
+
+    /** Khóa dòng danh mục của user cho mã này. Chưa từng có mã này → coi như có 0 cổ phiếu. */
+    private Holding lockHoldingOrThrow(User user, Stock stock, int wanted) {
+        return holdingRepository.findForUpdate(user.getId(), stock.getId())
+            .orElseThrow(() -> new InsufficientSharesException(stock.getSymbol(), 0, wanted));
     }
 }

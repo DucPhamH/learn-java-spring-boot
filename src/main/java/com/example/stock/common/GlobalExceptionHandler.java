@@ -1,5 +1,6 @@
 package com.example.stock.common;
 
+import com.example.stock.holding.exception.InsufficientSharesException;
 import com.example.stock.stock.exception.StockNotFoundException;
 import com.example.stock.stock.exception.DuplicateStockException;
 import com.example.stock.order.exception.OrderNotFoundException;
@@ -39,6 +40,11 @@ public class GlobalExceptionHandler {
     // 422: dữ liệu đúng định dạng nhưng không thực hiện được theo nghiệp vụ
     @ExceptionHandler(InsufficientBalanceException.class)
     public ProblemDetail handleInsufficientBalance(InsufficientBalanceException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    }
+
+    @ExceptionHandler(InsufficientSharesException.class)
+    public ProblemDetail handleInsufficientShares(InsufficientSharesException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
     }
 
