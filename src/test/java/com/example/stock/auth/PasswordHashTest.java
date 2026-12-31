@@ -1,15 +1,19 @@
 package com.example.stock.auth;
 
+import com.example.stock.support.TestcontainersConfig;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** Kiểm tra mật khẩu mẫu (băm bằng pgcrypto trong migration V7) dùng được với BCrypt của Spring. */
 @SpringBootTest
+@Import(TestcontainersConfig.class)   // DB riêng cho test (Testcontainers), không dùng DB dev
 class PasswordHashTest {
 
     @Autowired PasswordEncoder passwordEncoder;

@@ -6,6 +6,7 @@ import com.example.stock.holding.exception.InsufficientSharesException;
 import com.example.stock.order.dto.PlaceOrderRequest;
 import com.example.stock.order.dto.PlaceOrderResponse;
 import com.example.stock.user.exception.InsufficientBalanceException;
+import com.example.stock.support.TestcontainersConfig;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -31,6 +33,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  *    Test tự dọn dữ liệu của nó. Tuần 6 sẽ chuyển sang Testcontainers (DB riêng, sạch cho mỗi lần test).
  */
 @SpringBootTest
+@Import(TestcontainersConfig.class)   // DB riêng cho test (Testcontainers), không dùng DB dev
 class OrderConcurrencyTest {
 
     private static final long BUY_PRICE = 10_000_000;   // giá đánh dấu lệnh mua test

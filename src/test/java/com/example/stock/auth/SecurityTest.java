@@ -1,5 +1,7 @@
 package com.example.stock.auth;
 
+import com.example.stock.support.TestcontainersConfig;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -12,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,6 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * ⚠️ Chạy trên DB dev (Docker phải bật). Tuần 6 chuyển sang Testcontainers.
  */
 @SpringBootTest
+@Import(TestcontainersConfig.class)   // DB riêng cho test (Testcontainers), không dùng DB dev
 @AutoConfigureMockMvc
 class SecurityTest {
 
