@@ -1,6 +1,5 @@
 package com.example.stock.auth;
 
-import com.example.stock.auth.dto.LoginResponse;
 import com.example.stock.user.User;
 
 import java.nio.charset.StandardCharsets;
@@ -45,11 +44,11 @@ public class RefreshTokenService {
 
     /** Cấp cặp token mới: access token (JWT) + refresh token (ngẫu nhiên, lưu bản băm). */
     @Transactional
-    public LoginResponse issueTokens(User user) {
+    public IssuedTokens issueTokens(User user) {
         String rawRefresh = randomToken();
         repository.save(new RefreshToken(user, sha256(rawRefresh), Instant.now().plus(refreshTokenTtl)));
-        return new LoginResponse(
-            jwtService.createAccessToken(user), "Bearer", jwtService.accessTokenTtl().toSeconds(),
+        return new IssuedTokens(
+            jwtService.createAccessToken(user), jwtService.accessTokenTtl().toSeconds(),
             rawRefresh, refreshTokenTtl.toSeconds());
     }
 
@@ -60,7 +59,7 @@ public class RefreshTokenService {
      * Mặc định ném exception → ROLLBACK → việc thu hồi bị hủy theo! noRollbackFor giữ lại việc thu hồi.
      */
     @Transactional(noRollbackFor = BadCredentialsException.class)
-    public LoginResponse rotate(String rawRefresh) {
+    public IssuedTokens rotate(String rawRefresh) {
         RefreshToken old = repository.findByTokenHashForUpdate(sha256(rawRefresh))   // khóa dòng (tuần 3)
             .orElseThrow(() -> new BadCredentialsException("Phiên đăng nhập không hợp lệ"));
 

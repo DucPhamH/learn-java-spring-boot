@@ -9,6 +9,8 @@ app:
   cors:
     # Đọc từ biến môi trường FRONTEND_URL trên server
     allowed-origin: ${FRONTEND_URL}
+  cookie:
+    secure: true
   jwt:
     # Lấy từ biến môi trường, tuyệt đối không ghi vào Git
     secret: ${JWT_SECRET}

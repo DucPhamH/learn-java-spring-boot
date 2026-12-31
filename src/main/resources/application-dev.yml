@@ -13,6 +13,9 @@ spring:
 app:
   cors:
     allowed-origin: http://localhost:3000
+  cookie:
+    # localhost chạy HTTP nên tắt Secure; production (HTTPS) bật
+    secure: false
   jwt:
     # ⚠️ Secret CHỈ dùng trên máy dev. Ai có secret là tự ký được token cho bất kỳ ai, kể cả admin.
     # HS256 cần ít nhất 32 ký tự (256 bit).

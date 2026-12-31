@@ -7,12 +7,13 @@ BASE=${2:-http://localhost:8080}
 psql() { docker exec stock-postgres psql -U stock -d stock -tA -c "$1"; }
 psql "DELETE FROM refresh_tokens WHERE user_id = (SELECT id FROM users WHERE username='binh');" > /dev/null
 
-RT=$(curl -s -X POST "$BASE/api/auth/login" -H "Content-Type: application/json" \
-     -d '{"username":"binh","password":"matkhau123"}' | grep -o '"refreshToken":"[^"]*"' | cut -d'"' -f4)
+# Refresh token nằm trong cookie HttpOnly "refresh_token" (Ngày 7) → đọc từ header Set-Cookie
+RT=$(curl -s -i -X POST "$BASE/api/auth/login" -H "Content-Type: application/json" \
+     -d '{"username":"binh","password":"matkhau123"}' | grep -i '^set-cookie: refresh_token=' | sed 's/^[^=]*=\([^;]*\).*/\1/' | tr -d '\r')
 echo "Bắn $N request gia hạn cùng một refresh token, cùng lúc..."
 for i in $(seq 1 "$N"); do
   curl -s -o /dev/null -w "%{http_code}\n" -X POST "$BASE/api/auth/refresh" \
-       -H "Content-Type: application/json" -d "{\"refreshToken\":\"$RT\"}" &
+       -H "Cookie: refresh_token=$RT" &
 done > /tmp/refresh-codes.txt
 wait
 echo "Mã HTTP trả về:"; sort /tmp/refresh-codes.txt | uniq -c | sed 's/^/  /'

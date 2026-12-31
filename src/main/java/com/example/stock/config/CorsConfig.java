@@ -18,6 +18,9 @@ public class CorsConfig implements WebMvcConfigurer {
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/api/**")
             .allowedOrigins(allowedOrigin)
-            .allowedMethods("GET", "POST", "PUT", "DELETE");
+            .allowedMethods("GET", "POST", "PUT", "DELETE")
+            // Cho trình duyệt gửi kèm cookie (refresh_token) khi Next.js gọi API khác cổng.
+            // Bắt buộc allowedOrigins phải là địa chỉ cụ thể, không được dùng "*".
+            .allowCredentials(true);
     }
 }

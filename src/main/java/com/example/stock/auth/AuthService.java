@@ -1,7 +1,6 @@
 package com.example.stock.auth;
 
 import com.example.stock.auth.dto.LoginRequest;
-import com.example.stock.auth.dto.LoginResponse;
 import com.example.stock.auth.dto.RegisterRequest;
 import com.example.stock.auth.exception.UsernameTakenException;
 import com.example.stock.user.Role;
@@ -42,7 +41,7 @@ public class AuthService {
      * Sai username HAY sai mật khẩu đều trả CÙNG một lỗi, để kẻ xấu không dò được username nào có thật.
      */
     @Transactional
-    public LoginResponse login(LoginRequest req) {
+    public IssuedTokens login(LoginRequest req) {
         var user = userRepository.findByUsername(req.username());
 
         // Luôn chạy BCrypt dù user có tồn tại hay không → thời gian phản hồi như nhau
