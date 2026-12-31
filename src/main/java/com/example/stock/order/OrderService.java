@@ -104,12 +104,13 @@ public class OrderService {
             .filter(o -> o.getUser().getId().equals(user.getId()))     // chỉ hủy được lệnh của chính mình
             .orElseThrow(() -> new OrderNotFoundException(orderId));
 
-        order.cancel();                                                // PENDING → CANCELLED (không phải PENDING thì lỗi)
+        order.cancel();                                                // PENDING/PARTIALLY_FILLED → CANCELLED (khác thì lỗi)
+        // Chỉ hoàn phần CHƯA khớp; phần đã khớp là giao dịch đã xong, không đảo ngược
         if (order.getSide() == OrderSide.BUY) {
-            user.deposit(order.totalAmount());                         // hoàn tiền
+            user.deposit(order.remainingAmount());                     // hoàn tiền phần chưa khớp
         } else {
             lockHoldingOrThrow(user, order.getStock(), 0)              // ③ khóa holdings
-                .release(order.getQuantity());                         //    trả cổ phiếu
+                .release(order.remaining());                           //    trả cổ phiếu chưa khớp
         }
         return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance(), false);
     }

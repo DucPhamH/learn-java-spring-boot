@@ -12,6 +12,7 @@ public record OrderResponse(
     OrderSide side,
     int quantity,
     long price,
+    int filledQuantity,     // đã khớp bao nhiêu (Tuần 6)
     OrderStatus status,
     Instant createdAt
 ) {
@@ -23,6 +24,7 @@ public record OrderResponse(
             order.getSide(),
             order.getQuantity(),
             order.getPrice(),
+            order.getFilledQuantity(),
             order.getStatus(),
             order.getCreatedAt());
     }

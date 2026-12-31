@@ -47,8 +47,12 @@ public class Order {
     @Column(nullable = false)
     private long price;
 
+    // Đã khớp bao nhiêu cổ phiếu (0 → quantity). Còn lại = quantity - filledQuantity
+    @Column(name = "filled_quantity", nullable = false)
+    private int filledQuantity;
+
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10)
+    @Column(nullable = false, length = 20)
     private OrderStatus status;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -85,9 +89,31 @@ public class Order {
         return Math.multiplyExact((long) quantity, price);
     }
 
-    // Chỉ hủy được lệnh đang chờ khớp
+    /** Số cổ phiếu chưa khớp. */
+    public int remaining() {
+        return quantity - filledQuantity;
+    }
+
+    /** Tiền đang bị giữ cho phần chưa khớp của lệnh MUA (theo giá đặt) = tiền hoàn lại nếu hủy. */
+    public long remainingAmount() {
+        return Math.multiplyExact((long) remaining(), price);
+    }
+
+    /** Khớp thêm qty cổ phiếu. Đủ khối lượng → FILLED, chưa đủ → PARTIALLY_FILLED. */
+    public void fill(int qty) {
+        if (!status.isOpen()) {
+            throw new IllegalStateException("Lệnh " + id + " đang " + status + ", không khớp được");
+        }
+        if (qty <= 0 || qty > remaining()) {
+            throw new IllegalArgumentException("Khớp " + qty + " vượt khối lượng còn lại " + remaining());
+        }
+        filledQuantity += qty;
+        status = remaining() == 0 ? OrderStatus.FILLED : OrderStatus.PARTIALLY_FILLED;
+    }
+
+    // Hủy được lệnh còn trong sổ (chờ khớp hoặc đã khớp một phần); phần đã khớp giữ nguyên
     public void cancel() {
-        if (status != OrderStatus.PENDING) {
+        if (!status.isOpen()) {
             throw new OrderNotCancellableException(id, status);
         }
         this.status = OrderStatus.CANCELLED;
@@ -115,6 +141,10 @@ public class Order {
 
     public long getPrice() {
         return price;
+    }
+
+    public int getFilledQuantity() {
+        return filledQuantity;
     }
 
     public OrderStatus getStatus() {

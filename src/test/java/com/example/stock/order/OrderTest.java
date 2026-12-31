@@ -67,4 +67,64 @@ class OrderTest {
         assertThat(order.sameRequestAs("FPT", OrderSide.SELL, 100, 100_000)).isFalse();  // khác chiều
         assertThat(order.sameRequestAs("VNM", OrderSide.BUY, 100, 100_000)).isFalse();   // khác mã
     }
+
+    // ===== Tuần 6, Ngày 1: khớp từng phần =====
+
+    @Test
+    void fill_part_becomesPartiallyFilled() {
+        Order order = buy(100, 100_000);
+
+        order.fill(30);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PARTIALLY_FILLED);
+        assertThat(order.getFilledQuantity()).isEqualTo(30);
+        assertThat(order.remaining()).isEqualTo(70);
+        assertThat(order.remainingAmount()).isEqualTo(7_000_000);   // 70 × 100.000 — tiền còn bị giữ
+    }
+
+    @Test
+    void fill_rest_becomesFilled() {
+        Order order = buy(100, 100_000);
+        order.fill(30);
+
+        order.fill(70);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.FILLED);
+        assertThat(order.remaining()).isZero();
+    }
+
+    @Test
+    void fill_moreThanRemaining_throwsAndChangesNothing() {
+        Order order = buy(100, 100_000);
+        order.fill(30);
+
+        assertThatThrownBy(() -> order.fill(71)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> order.fill(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(order.getFilledQuantity()).isEqualTo(30);                 // không đổi gì
+    }
+
+    @Test
+    void fill_cancelledOrFilledOrder_throws() {
+        Order cancelled = buy(100, 100_000);
+        cancelled.cancel();
+        Order filled = buy(100, 100_000);
+        filled.fill(100);
+
+        assertThatThrownBy(() -> cancelled.fill(1)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> filled.fill(1)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void cancel_partiallyFilled_allowed_filledNot() {
+        Order partial = buy(100, 100_000);
+        partial.fill(30);
+        Order filled = buy(100, 100_000);
+        filled.fill(100);
+
+        partial.cancel();
+
+        assertThat(partial.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(partial.getFilledQuantity()).isEqualTo(30);              // phần đã khớp vẫn ghi nhận
+        assertThatThrownBy(filled::cancel).isInstanceOf(OrderNotCancellableException.class);
+    }
 }
