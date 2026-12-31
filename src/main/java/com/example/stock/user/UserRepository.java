@@ -7,6 +7,7 @@ import jakarta.persistence.QueryHint;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
@@ -25,4 +26,20 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
     @Query("SELECT u FROM User u WHERE u.username = :username")
     Optional<User> findByUsernameForUpdate(@Param("username") String username);
+
+    /**
+     * Cách 3 (Ngày 4, để tham khảo — code chính đang dùng pessimistic lock):
+     * trừ tiền bằng MỘT câu UPDATE có điều kiện, DB tự đảm bảo không ai chen ngang.
+     *   UPDATE users SET balance = balance - ?, version = version + 1
+     *   WHERE id = ? AND balance >= ?
+     * Trả về số dòng được cập nhật: 1 = trừ thành công, 0 = không đủ tiền.
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("""
+        UPDATE User u
+        SET u.balance = u.balance - :amount,
+            u.version = u.version + 1
+        WHERE u.id = :id AND u.balance >= :amount
+        """)
+    int withdrawIfEnough(@Param("id") Long id, @Param("amount") long amount);
 }
