@@ -1,5 +1,6 @@
 package com.example.stock.common;
 
+import com.example.stock.auth.exception.UsernameTakenException;
 import com.example.stock.holding.exception.InsufficientSharesException;
 import com.example.stock.order.exception.IdempotencyKeyReusedException;
 import com.example.stock.order.exception.InvalidIdempotencyKeyException;
@@ -44,6 +45,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InsufficientBalanceException.class)
     public ProblemDetail handleInsufficientBalance(InsufficientBalanceException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    }
+
+    @ExceptionHandler(UsernameTakenException.class)
+    public ProblemDetail handleUsernameTaken(UsernameTakenException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(MissingRequestHeaderException.class)

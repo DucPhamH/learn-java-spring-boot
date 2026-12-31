@@ -6,6 +6,8 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -35,13 +37,32 @@ public class User {
     @Version
     private long version;
 
+    // Mật khẩu đã băm bằng BCrypt (dạng $2a$10$...). Không bao giờ lưu mật khẩu gốc.
+    @Column(name = "password_hash", nullable = false, length = 100)
+    private String passwordHash;
+
+    // Lưu dạng chữ "USER"/"ADMIN" (bài học EnumType.STRING từ OrderSide)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Role role;
+
     protected User() {
     }
 
-    public User(String username, long balance) {
+    public User(String username, long balance, String passwordHash, Role role) {
         this.username = username;
         this.balance = balance;
+        this.passwordHash = passwordHash;
+        this.role = role;
         this.createdAt = Instant.now();
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public Role getRole() {
+        return role;
     }
 
     // Trừ tiền ví. Không đủ tiền thì ném lỗi, số dư giữ nguyên

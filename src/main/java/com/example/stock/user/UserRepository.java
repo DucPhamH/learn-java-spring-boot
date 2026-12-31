@@ -16,6 +16,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByUsername(String username);
 
+    boolean existsByUsername(String username);
+
     /**
      * Đọc user VÀ khóa dòng đó. Trên PostgreSQL, Hibernate sinh:
      *   SELECT ... FROM users WHERE username = ? FOR NO KEY UPDATE
