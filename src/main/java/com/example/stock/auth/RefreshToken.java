@@ -63,6 +63,10 @@ public class RefreshToken {
         }
     }
 
+    public String getTokenHash() {
+        return tokenHash;
+    }
+
     public Instant getRevokedAt() {
         return revokedAt;
     }
