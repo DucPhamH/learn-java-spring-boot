@@ -10,8 +10,13 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 
 /**
  * Cấu hình ký JWT bằng HS256 (HMAC-SHA256) với một secret dùng chung.
@@ -33,5 +38,29 @@ public class JwtConfig {
     @Bean
     JwtEncoder jwtEncoder() {
         return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey));
+    }
+
+    /**
+     * Dùng để KIỂM TRA token ở mọi request (Ngày 4):
+     *  - chữ ký có đúng secret không (token bị sửa → sai chữ ký → từ chối)
+     *  - còn hạn không ("exp"; mặc định cho lệch đồng hồ tối đa 60 giây)
+     */
+    @Bean
+    JwtDecoder jwtDecoder() {
+        return NimbusJwtDecoder.withSecretKey(secretKey).macAlgorithm(MacAlgorithm.HS256).build();
+    }
+
+    /**
+     * Đọc claim "roles": ["USER"] trong token thành quyền "ROLE_USER" mà Spring Security hiểu.
+     * (Spring quy ước vai trò có tiền tố ROLE_, để hasRole("ADMIN") tìm "ROLE_ADMIN".)
+     */
+    @Bean
+    JwtAuthenticationConverter jwtAuthenticationConverter() {
+        var roles = new JwtGrantedAuthoritiesConverter();
+        roles.setAuthoritiesClaimName("roles");
+        roles.setAuthorityPrefix("ROLE_");
+        var converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(roles);
+        return converter;
     }
 }

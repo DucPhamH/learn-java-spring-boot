@@ -3,7 +3,6 @@ package com.example.stock.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -11,7 +10,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 /**
  * Cấu hình Spring Security: request nào được vào tự do, request nào phải đăng nhập.
@@ -22,7 +20,8 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            SecurityProblemHandler problemHandler) throws Exception {
         http
             // Dùng cấu hình CORS đã có trong CorsConfig (cho Next.js ở localhost:3000)
             .cors(Customizer.withDefaults())
@@ -41,8 +40,20 @@ public class SecurityConfig {
                 .requestMatchers("/hello", "/time").permitAll()                 // bài tuần 1
                 .anyRequest().authenticated())                                   // còn lại: phải đăng nhập
 
-            // Chưa đăng nhập → trả 401 (Ngày 4 sẽ đổi sang JSON ProblemDetail)
-            .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+            // Đọc JWT trong header "Authorization: Bearer <token>" ở MỌI request.
+            // Thêm filter BearerTokenAuthenticationFilter vào chuỗi; dùng bean JwtDecoder +
+            // JwtAuthenticationConverter trong JwtConfig. Token hỏng/hết hạn → problemHandler (401).
+            .oauth2ResourceServer(o -> o
+                .jwt(Customizer.withDefaults())
+                .authenticationEntryPoint(problemHandler))
+
+            // 403 (đã đăng nhập nhưng thiếu quyền) → problemHandler trả JSON.
+            // Dòng authenticationEntryPoint ở đây thật ra trùng với dòng trong oauth2ResourceServer
+            // (Spring đã tự dùng problemHandler cho 401 khi không có token — đã thử: bỏ đi vẫn chạy y hệt).
+            // Giữ lại cho dễ đọc, và để 401 vẫn trả JSON nếu sau này bỏ JWT.
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint(problemHandler)
+                .accessDeniedHandler(problemHandler));
 
         return http.build();
     }
