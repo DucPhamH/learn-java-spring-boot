@@ -42,6 +42,13 @@ public class Holding {
     protected Holding() {
     }
 
+    // Tạo dòng danh mục mới (dùng trong test; tuần 6: khi lệnh MUA khớp xong lần đầu với một mã)
+    public Holding(User user, Stock stock, int quantity) {
+        this.user = user;
+        this.stock = stock;
+        this.quantity = quantity;
+    }
+
     /** Giữ lại cổ phiếu cho một lệnh bán. Không đủ thì ném lỗi, số lượng giữ nguyên. */
     public void reserve(int qty) {
         if (qty > quantity) {

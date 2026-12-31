@@ -63,6 +63,10 @@ public class RefreshToken {
         }
     }
 
+    public Instant getRevokedAt() {
+        return revokedAt;
+    }
+
     public User getUser() {
         return user;
     }
