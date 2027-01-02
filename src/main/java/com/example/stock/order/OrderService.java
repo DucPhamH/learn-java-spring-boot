@@ -4,6 +4,7 @@ import com.example.stock.common.PageResponse;
 import com.example.stock.holding.Holding;
 import com.example.stock.holding.HoldingRepository;
 import com.example.stock.holding.exception.InsufficientSharesException;
+import com.example.stock.orderbook.OrderBookChanged;
 import com.example.stock.stock.Stock;
 import com.example.stock.stock.StockRepository;
 import com.example.stock.stock.exception.StockNotFoundException;
@@ -19,6 +20,7 @@ import com.example.stock.user.exception.UserNotFoundException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,15 +39,18 @@ public class OrderService {
     private final UserRepository userRepository;
     private final StockRepository stockRepository;
     private final HoldingRepository holdingRepository;
+    private final ApplicationEventPublisher events;
 
     public OrderService(OrderRepository orderRepository,
                         UserRepository userRepository,
                         StockRepository stockRepository,
-                        HoldingRepository holdingRepository) {
+                        HoldingRepository holdingRepository,
+                        ApplicationEventPublisher events) {
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
         this.stockRepository = stockRepository;
         this.holdingRepository = holdingRepository;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -116,6 +121,7 @@ public class OrderService {
             lockHoldingOrThrow(user, order.getStock(), 0)              // ③ khóa holdings
                 .release(order.remaining());                           //    trả cổ phiếu chưa khớp
         }
+        events.publishEvent(new OrderBookChanged(order.getStock().getSymbol()));   // bảng giá bớt một lệnh
         return new PlaceOrderResponse(OrderResponse.from(order), user.getBalance(), false);
     }
 

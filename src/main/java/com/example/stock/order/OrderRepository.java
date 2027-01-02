@@ -74,6 +74,30 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<BookEntry> findBestSells(@Param("stockId") Long stockId,
                                   @Param("open") Collection<OrderStatus> open, Pageable onlyFirst);
 
+    // ===== Bảng giá (Tuần 6, Ngày 7): gộp theo GIÁ, chỉ tính phần CHƯA khớp =====
+
+    /** Các mức giá MUA, giá cao nhất trước. Gọi với PageRequest.of(0, 3) để lấy 3 mức tốt nhất. */
+    @Query("""
+        SELECT new com.example.stock.order.PriceLevel(o.price, SUM(o.quantity - o.filledQuantity))
+        FROM Order o
+        WHERE o.stock.id = :stockId AND o.side = com.example.stock.order.OrderSide.BUY AND o.status IN :open
+        GROUP BY o.price
+        ORDER BY o.price DESC
+        """)
+    List<PriceLevel> findBidLevels(@Param("stockId") Long stockId,
+                                   @Param("open") Collection<OrderStatus> open, Pageable depth);
+
+    /** Các mức giá BÁN, giá thấp nhất trước. */
+    @Query("""
+        SELECT new com.example.stock.order.PriceLevel(o.price, SUM(o.quantity - o.filledQuantity))
+        FROM Order o
+        WHERE o.stock.id = :stockId AND o.side = com.example.stock.order.OrderSide.SELL AND o.status IN :open
+        GROUP BY o.price
+        ORDER BY o.price ASC
+        """)
+    List<PriceLevel> findAskLevels(@Param("stockId") Long stockId,
+                                   @Param("open") Collection<OrderStatus> open, Pageable depth);
+
     /** User này có lệnh BÁN đang mở với giá ≤ giá mua mới không? (có → lệnh mua mới sẽ tự khớp với chính mình) */
     @Query("""
         SELECT COUNT(o) > 0 FROM Order o

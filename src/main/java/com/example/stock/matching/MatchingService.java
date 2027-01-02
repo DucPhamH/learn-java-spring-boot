@@ -1,6 +1,7 @@
 package com.example.stock.matching;
 
 import com.example.stock.order.BookEntry;
+import com.example.stock.orderbook.OrderBookChanged;
 import com.example.stock.order.OrderRepository;
 import com.example.stock.order.OrderStatus;
 import com.example.stock.stock.Stock;
@@ -14,6 +15,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,12 +40,14 @@ public class MatchingService {
     private final StockRepository stockRepository;
     private final OrderRepository orderRepository;
     private final SettlementService settlementService;
+    private final ApplicationEventPublisher events;
 
     public MatchingService(StockRepository stockRepository, OrderRepository orderRepository,
-                           SettlementService settlementService) {
+                           SettlementService settlementService, ApplicationEventPublisher events) {
         this.stockRepository = stockRepository;
         this.orderRepository = orderRepository;
         this.settlementService = settlementService;
+        this.events = events;
     }
 
     @Transactional
@@ -70,6 +74,10 @@ public class MatchingService {
             // ③ Thanh toán (cùng transaction). Rỗng = một lệnh vừa bị hủy chen ngang → vòng sau đọc lại sổ
             settlementService.settle(buy.get(), sell.get()).ifPresent(trades::add);
         }
+        // Bảng giá gửi MỘT lần, khi khớp xong. Không gửi ngay lúc lưu lệnh (placeOrder): lúc đó lệnh mới
+        // chưa khớp → bảng giá có thể "chéo" (mua 30.000 và bán 30.000 cùng lúc) trong chốc lát.
+        // Bộ khớp luôn chạy sau mỗi lần đặt lệnh, nên lệnh mới (dù không khớp) vẫn hiện lên bảng giá.
+        events.publishEvent(new OrderBookChanged(stock.getSymbol()));
         return trades;
     }   // COMMIT tất cả các lần khớp, nhả khóa mã cổ phiếu
 
