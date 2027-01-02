@@ -112,7 +112,7 @@ public class SettlementService {
         // ⑦ Phát sự kiện "vừa khớp" (Ngày 5). Chưa gửi WebSocket ở đây: lúc này CHƯA COMMIT,
         //    vẫn có thể rollback. TradeBroadcaster sẽ gửi SAU KHI COMMIT thành công.
         events.publishEvent(new TradeExecuted(trade.getId(), stock.getSymbol(), price, qty,
-            buy.getId(), sell.getId(), buyer.getUsername(), seller.getUsername(), trade.getExecutedAt()));
+            fillOf(buy, buyer), fillOf(sell, seller), trade.getExecutedAt()));
 
         log.info("KHỚP {} {} x {} | mua #{} ({}) ← bán #{} ({}) | hoàn {}",
             stock.getSymbol(), qty, price, buy.getId(), buyer.getUsername(),
@@ -130,6 +130,11 @@ public class SettlementService {
         if (buy.getPrice() < sell.getPrice()) {
             throw new IllegalArgumentException("Giá mua " + buy.getPrice() + " < giá bán " + sell.getPrice() + ", không khớp được");
         }
+    }
+
+    private static TradeExecuted.OrderFill fillOf(Order o, User owner) {
+        return new TradeExecuted.OrderFill(o.getId(), owner.getUsername(), o.getSide(),
+            o.getQuantity(), o.getFilledQuantity(), o.getStatus());
     }
 
     /** Lệnh nào vào sổ trước? So thời điểm đặt, bằng nhau thì id nhỏ hơn là trước. */

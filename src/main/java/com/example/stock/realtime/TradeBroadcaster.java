@@ -29,8 +29,16 @@ public class TradeBroadcaster {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onTrade(TradeExecuted e) {
+        // Kênh CHUNG: ai đang xem mã này cũng nhận (không có tên người)
         String destination = "/topic/trades/" + e.symbol();
         messaging.convertAndSend(destination, TradeMessage.from(e));   // object → JSON tự động
-        log.debug("Đã đẩy {} {} x {} tới {}", e.symbol(), e.quantity(), e.price(), destination);
+
+        // Kênh RIÊNG (Ngày 6): chỉ người mua / người bán nhận tin về lệnh của chính họ.
+        // convertAndSendToUser("an", "/queue/orders", ...) → chỉ các kết nối đã đăng nhập là "an" nhận được.
+        messaging.convertAndSendToUser(e.buy().username(), "/queue/orders", OrderUpdateMessage.of(e, e.buy()));
+        messaging.convertAndSendToUser(e.sell().username(), "/queue/orders", OrderUpdateMessage.of(e, e.sell()));
+
+        log.debug("Đã đẩy {} {} x {} tới {} và báo riêng {}, {}", e.symbol(), e.quantity(), e.price(),
+            destination, e.buy().username(), e.sell().username());
     }
 }

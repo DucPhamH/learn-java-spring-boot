@@ -2,6 +2,7 @@ package com.example.stock.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
@@ -21,9 +22,12 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final String allowedOrigin;
+    private final WebSocketAuthInterceptor authInterceptor;
 
-    public WebSocketConfig(@Value("${app.cors.allowed-origin}") String allowedOrigin) {
+    public WebSocketConfig(@Value("${app.cors.allowed-origin}") String allowedOrigin,
+                           WebSocketAuthInterceptor authInterceptor) {
         this.allowedOrigin = allowedOrigin;
+        this.authInterceptor = authInterceptor;
     }
 
     @Override
@@ -40,5 +44,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.enableSimpleBroker("/topic", "/queue");
         // Tin client GỬI LÊN server (nếu có) phải bắt đầu bằng /app — tuần này chưa dùng
         registry.setApplicationDestinationPrefixes("/app");
+    }
+
+    /** Mọi tin client gửi lên (CONNECT, SUBSCRIBE...) đi qua "bảo vệ cổng" trước (Ngày 6). */
+    @Override
+    public void configureClientInboundChannel(ChannelRegistration registration) {
+        registration.interceptors(authInterceptor);
     }
 }
