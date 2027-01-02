@@ -1,5 +1,6 @@
 package com.example.stock.common;
 
+import com.example.stock.ratelimit.TooManyRequestsException;
 import com.example.stock.auth.exception.UsernameTakenException;
 import com.example.stock.holding.exception.InsufficientSharesException;
 import com.example.stock.order.exception.IdempotencyKeyReusedException;
@@ -17,7 +18,9 @@ import java.util.Map;
 
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -60,6 +63,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadCredentialsException.class)
     public ProblemDetail handleBadCredentials(BadCredentialsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    // Tuần 7 – Ngày 4: gọi quá nhanh → 429, kèm Retry-After để client biết bao lâu nữa thử lại
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+            .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage()));
     }
 
     @ExceptionHandler(UsernameTakenException.class)

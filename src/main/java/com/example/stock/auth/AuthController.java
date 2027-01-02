@@ -9,12 +9,18 @@ import java.time.Duration;
 
 import jakarta.validation.Valid;
 
+import com.example.stock.ratelimit.RateLimiter;
+
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,20 +37,41 @@ public class AuthController {
     private final AuthService authService;
     private final RefreshTokenService refreshTokenService;
     private final boolean secureCookie;
+    private final RateLimiter rateLimiter;
+    private final AccessTokenDenylist accessTokenDenylist;
+    private final int maxLoginFailures;
+    private final Duration loginWindow;
 
     public AuthController(AuthService authService, RefreshTokenService refreshTokenService,
-                          @Value("${app.cookie.secure}") boolean secureCookie) {
+                          @Value("${app.cookie.secure}") boolean secureCookie,
+                          RateLimiter rateLimiter,
+                          AccessTokenDenylist accessTokenDenylist,
+                          @Value("${app.rate-limit.login-failures:5}") int maxLoginFailures,
+                          @Value("${app.rate-limit.login-window:1m}") Duration loginWindow) {
         this.authService = authService;
         this.refreshTokenService = refreshTokenService;
         this.secureCookie = secureCookie;
+        this.rateLimiter = rateLimiter;
+        this.accessTokenDenylist = accessTokenDenylist;
+        this.maxLoginFailures = maxLoginFailures;
+        this.loginWindow = loginWindow;
     }
 
     // POST /api/auth/login  {"username":"binh","password":"matkhau123"}
     // → body:   {"accessToken":"eyJ...","tokenType":"Bearer","expiresIn":900}
     // → cookie: refresh_token=...; HttpOnly; SameSite=Strict; Path=/api/auth
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest req) {
-        return withTokens(authService.login(req));
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        // Tuần 7 – Ngày 4: chống dò mật khẩu. Mỗi IP chỉ được sai 5 lần / phút; đủ 5 lần thì chặn (429) tới hết phút.
+        // (Chạy sau nginx/load balancer thì IP thật nằm ở header X-Forwarded-For — cần cấu hình thêm.)
+        String key = "rate:login-fail:" + http.getRemoteAddr();
+        rateLimiter.rejectIfReached(key, maxLoginFailures);          // đã sai đủ 5 lần → 429, không kiểm tra mật khẩu nữa
+        try {
+            return withTokens(authService.login(req));
+        } catch (BadCredentialsException e) {
+            rateLimiter.hit(key, loginWindow);                       // chỉ lần SAI mới bị đếm
+            throw e;                                                 // vẫn trả 401 như cũ
+        }
     }
 
     // POST /api/auth/refresh   (trình duyệt TỰ gửi cookie refresh_token, không cần body)
@@ -58,10 +85,15 @@ public class AuthController {
     }
 
     // POST /api/auth/logout → thu hồi refresh token + xóa cookie
+    //                        + (Tuần 7, Ngày 5) đưa access token đang dùng vào bảng đen Redis → hết dùng được NGAY
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+    public ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken,
+                                       @AuthenticationPrincipal Jwt jwt) {
         if (refreshToken != null) {
             refreshTokenService.revoke(refreshToken);
+        }
+        if (jwt != null) {                      // có gửi kèm "Authorization: Bearer ..." hợp lệ
+            accessTokenDenylist.revoke(jwt);
         }
         return ResponseEntity.noContent()
             .header(HttpHeaders.SET_COOKIE, refreshCookie("", Duration.ZERO).toString())   // Max-Age=0 → xóa cookie

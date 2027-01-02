@@ -5,6 +5,7 @@ import com.example.stock.user.User;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -29,6 +30,7 @@ public class JwtService {
     public String createAccessToken(User user) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
+            .id(UUID.randomUUID().toString())                   // mã riêng của token ("jti") — để thu hồi khi đăng xuất (Tuần 7, Ngày 5)
             .issuer("stock-app")                                // ai cấp token
             .subject(user.getUsername())                        // token này của ai ("sub")
             .issuedAt(now)                                      // cấp lúc nào ("iat")

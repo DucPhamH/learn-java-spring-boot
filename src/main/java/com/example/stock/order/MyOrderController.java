@@ -4,9 +4,13 @@ import com.example.stock.common.PageResponse;
 import com.example.stock.order.dto.OrderResponse;
 import com.example.stock.order.dto.PlaceOrderRequest;
 import com.example.stock.order.dto.PlaceOrderResponse;
+import com.example.stock.ratelimit.RateLimiter;
+
+import java.time.Duration;
 
 import jakarta.validation.Valid;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -34,7 +38,16 @@ public class MyOrderController {
     private final OrderService service;
     private final OrderPlacementService placementService;
 
-    public MyOrderController(OrderService service, OrderPlacementService placementService) {
+    private final RateLimiter rateLimiter;
+    private final int maxOrders;
+    private final Duration ordersWindow;
+
+    public MyOrderController(OrderService service, OrderPlacementService placementService, RateLimiter rateLimiter,
+                             @Value("${app.rate-limit.orders:10}") int maxOrders,
+                             @Value("${app.rate-limit.orders-window:1s}") Duration ordersWindow) {
+        this.rateLimiter = rateLimiter;
+        this.maxOrders = maxOrders;
+        this.ordersWindow = ordersWindow;
         this.service = service;
         this.placementService = placementService;
     }
@@ -44,6 +57,8 @@ public class MyOrderController {
     public ResponseEntity<PlaceOrderResponse> place(@AuthenticationPrincipal Jwt jwt,
                                                     @RequestHeader("Idempotency-Key") String idempotencyKey,
                                                     @Valid @RequestBody PlaceOrderRequest req) {
+        // Tuần 7 – Ngày 4: mỗi người tối đa 10 lệnh / giây (bot spam lệnh → 429)
+        rateLimiter.acquire("rate:orders:" + jwt.getSubject(), maxOrders, ordersWindow);
         PlaceOrderResponse result = placementService.place(jwt.getSubject(), idempotencyKey, req);   // đặt + khớp
         HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(result);

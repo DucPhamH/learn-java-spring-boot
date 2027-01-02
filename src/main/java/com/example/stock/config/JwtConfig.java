@@ -1,5 +1,8 @@
 package com.example.stock.config;
 
+import com.example.stock.auth.AccessTokenDenylist;
+import com.example.stock.auth.NotRevokedValidator;
+
 import java.nio.charset.StandardCharsets;
 
 import javax.crypto.SecretKey;
@@ -11,7 +14,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -44,10 +49,15 @@ public class JwtConfig {
      * Dùng để KIỂM TRA token ở mọi request (Ngày 4):
      *  - chữ ký có đúng secret không (token bị sửa → sai chữ ký → từ chối)
      *  - còn hạn không ("exp"; mặc định cho lệch đồng hồ tối đa 60 giây)
+     *  - (Tuần 7, Ngày 5) chưa bị thu hồi: jti không nằm trong bảng đen Redis
      */
     @Bean
-    JwtDecoder jwtDecoder() {
-        return NimbusJwtDecoder.withSecretKey(secretKey).macAlgorithm(MacAlgorithm.HS256).build();
+    JwtDecoder jwtDecoder(AccessTokenDenylist denylist) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey).macAlgorithm(MacAlgorithm.HS256).build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+            JwtValidators.createDefault(),          // kiểm tra hạn dùng như trước
+            new NotRevokedValidator(denylist)));    // + kiểm tra bảng đen
+        return decoder;
     }
 
     /**
