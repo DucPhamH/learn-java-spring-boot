@@ -19,6 +19,7 @@ import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,13 +43,16 @@ public class SettlementService {
     private final OrderRepository orderRepository;
     private final HoldingRepository holdingRepository;
     private final TradeRepository tradeRepository;
+    private final ApplicationEventPublisher events;
 
     public SettlementService(UserRepository userRepository, OrderRepository orderRepository,
-                             HoldingRepository holdingRepository, TradeRepository tradeRepository) {
+                             HoldingRepository holdingRepository, TradeRepository tradeRepository,
+                             ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
         this.holdingRepository = holdingRepository;
         this.tradeRepository = tradeRepository;
+        this.events = events;
     }
 
     /**
@@ -104,6 +108,11 @@ public class SettlementService {
         sell.fill(qty);
         stock.changePrice(price);                                      // giá thị trường = giá khớp gần nhất
         Trade trade = tradeRepository.save(new Trade(stock, buy, sell, price, qty));
+
+        // ⑦ Phát sự kiện "vừa khớp" (Ngày 5). Chưa gửi WebSocket ở đây: lúc này CHƯA COMMIT,
+        //    vẫn có thể rollback. TradeBroadcaster sẽ gửi SAU KHI COMMIT thành công.
+        events.publishEvent(new TradeExecuted(trade.getId(), stock.getSymbol(), price, qty,
+            buy.getId(), sell.getId(), buyer.getUsername(), seller.getUsername(), trade.getExecutedAt()));
 
         log.info("KHỚP {} {} x {} | mua #{} ({}) ← bán #{} ({}) | hoàn {}",
             stock.getSymbol(), qty, price, buy.getId(), buyer.getUsername(),

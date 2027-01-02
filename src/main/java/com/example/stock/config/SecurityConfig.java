@@ -41,6 +41,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/stocks/**").hasRole("ADMIN")             // tạo / sửa / xóa mã: chỉ ADMIN (Ngày 5)
                 .requestMatchers("/api/auth/**").permitAll()                    // đăng ký, đăng nhập (Ngày 2–3)
                 .requestMatchers("/hello", "/time").permitAll()                 // bài tuần 1
+                // Mở kết nối WebSocket (Tuần 6, Ngày 5). Chưa cần token: kênh giá khớp là công khai.
+                // Ngày 6 sẽ kiểm tra JWT ở bước STOMP CONNECT cho các kênh riêng.
+                .requestMatchers("/ws/**").permitAll()
                 .anyRequest().authenticated())                                   // còn lại: phải đăng nhập
 
             // Đọc JWT trong header "Authorization: Bearer <token>" ở MỌI request.
