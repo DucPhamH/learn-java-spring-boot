@@ -4,6 +4,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
@@ -23,5 +24,12 @@ public class TestcontainersConfig {
     @ServiceConnection
     PostgreSQLContainer postgres() {
         return new PostgreSQLContainer("postgres:17");   // cùng bản với compose.yaml
+    }
+
+    /** Tuần 7: Redis riêng cho test. name = "redis" để Spring biết đây là Redis và tự nối spring.data.redis.*. */
+    @Bean
+    @ServiceConnection(name = "redis")
+    GenericContainer<?> redis() {
+        return new GenericContainer<>("redis:8").withExposedPorts(6379);
     }
 }

@@ -1,5 +1,7 @@
 package com.example.stock.stock;
 
+import static com.example.stock.config.CacheConfig.STOCK;
+
 import com.example.stock.common.PageResponse;
 import com.example.stock.common.InvalidSortException;
 import com.example.stock.stock.dto.StockResponse;
@@ -10,6 +12,8 @@ import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -41,6 +45,9 @@ public class StockService {
         return PageResponse.from(page, StockResponse::from);
     }
 
+    // Tuần 7 – Ngày 2: có "stock::SSI" trong Redis → trả luôn, KHÔNG chạy hàm (không có câu SQL).
+    // Chưa có → chạy hàm, đọc Postgres, rồi lưu kết quả vào Redis cho lần sau.
+    @Cacheable(cacheNames = STOCK, key = "#symbol")
     @Transactional(readOnly = true)
     public StockResponse findBySymbol(String symbol) {
         return StockResponse.from(getOrThrow(symbol));
@@ -63,6 +70,8 @@ public class StockService {
         }
     }
 
+    // Giá đổi → xóa "stock::SSI" (sau COMMIT). Lần đọc sau sẽ lấy giá mới từ Postgres.
+    @CacheEvict(cacheNames = STOCK, key = "#symbol")
     @Transactional
     public StockResponse updatePrice(String symbol, long price) {
         Stock stock = getOrThrow(symbol);
@@ -72,6 +81,7 @@ public class StockService {
         return StockResponse.from(stock);
     }
 
+    @CacheEvict(cacheNames = STOCK, key = "#symbol")
     @Transactional
     public void delete(String symbol) {
         repository.delete(getOrThrow(symbol));
