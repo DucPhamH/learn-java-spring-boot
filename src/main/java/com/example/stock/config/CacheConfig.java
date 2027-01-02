@@ -1,5 +1,6 @@
 package com.example.stock.config;
 
+import com.example.stock.orderbook.OrderBookSnapshot;
 import com.example.stock.stock.dto.StockResponse;
 
 import java.time.Duration;
@@ -25,17 +26,26 @@ import org.springframework.data.redis.serializer.RedisSerializationContext.Seria
 public class CacheConfig {
 
     public static final String STOCK = "stock";
+    public static final String ORDERBOOK = "orderbook";
 
     @Bean
     RedisCacheManager cacheManager(RedisConnectionFactory redis,
-                                   @Value("${app.cache.stock-ttl:60s}") Duration stockTtl) {
+                                   @Value("${app.cache.stock-ttl:60s}") Duration stockTtl,
+                                   @Value("${app.cache.orderbook-ttl:30s}") Duration orderBookTtl) {
         RedisCacheConfiguration stock = RedisCacheConfiguration.defaultCacheConfig()
             .entryTtl(stockTtl)   // LƯỚI AN TOÀN: quên xóa cache thì tối đa 60 giây sau cũng tự đúng lại
             .serializeValuesWith(SerializationPair.fromSerializer(
                 new JacksonJsonRedisSerializer<>(StockResponse.class)));   // lưu JSON dễ đọc: {"symbol":"SSI","price":30000}
 
+        // Ngày 3: bảng giá. Được GHI MỚI mỗi khi sổ lệnh đổi (OrderBookBroadcaster), TTL chỉ là lưới an toàn.
+        RedisCacheConfiguration orderBook = RedisCacheConfiguration.defaultCacheConfig()
+            .entryTtl(orderBookTtl)
+            .serializeValuesWith(SerializationPair.fromSerializer(
+                new JacksonJsonRedisSerializer<>(OrderBookSnapshot.class)));
+
         return RedisCacheManager.builder(redis)
             .withCacheConfiguration(STOCK, stock)
+            .withCacheConfiguration(ORDERBOOK, orderBook)
             // transactionAware: @CacheEvict trong một @Transactional chỉ thật sự xóa SAU KHI COMMIT.
             // Nếu xóa trước COMMIT, một request khác có thể đọc DB (giá cũ) và ghi lại vào cache ngay.
             .transactionAware()

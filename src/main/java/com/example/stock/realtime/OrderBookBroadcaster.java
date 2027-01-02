@@ -16,6 +16,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * AFTER_COMMIT: chỉ gửi khi thay đổi đã LƯU vào DB (như TradeBroadcaster).
  * REQUIRES_NEW: lúc này transaction cũ đã commit xong; muốn ĐỌC DB thì phải mở transaction mới
  * (Spring bắt buộc REQUIRES_NEW cho listener AFTER_COMMIT có @Transactional).
+ *
+ * Tuần 7 – Ngày 3: refresh() vừa tính bảng giá, vừa ghi đè cache Redis "orderbook::{mã}".
+ * Phải là SAU COMMIT: nếu ghi cache trước mà transaction bị rollback, cache sẽ giữ bảng giá của một lệnh không tồn tại.
  */
 @Component
 public class OrderBookBroadcaster {
@@ -31,6 +34,6 @@ public class OrderBookBroadcaster {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public void onOrderBookChanged(OrderBookChanged e) {
-        messaging.convertAndSend("/topic/orderbook/" + e.symbol(), orderBookService.snapshot(e.symbol()));
+        messaging.convertAndSend("/topic/orderbook/" + e.symbol(), orderBookService.refresh(e.symbol()));
     }
 }
