@@ -3,7 +3,6 @@ package com.example.stock.realtime;
 import com.example.stock.orderbook.OrderBookChanged;
 import com.example.stock.orderbook.OrderBookService;
 
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,9 +23,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class OrderBookBroadcaster {
 
     private final OrderBookService orderBookService;
-    private final SimpMessagingTemplate messaging;
+    private final RealtimePublisher messaging;   // Tuần 7 – Ngày 6: qua Redis → mọi backend
 
-    public OrderBookBroadcaster(OrderBookService orderBookService, SimpMessagingTemplate messaging) {
+    public OrderBookBroadcaster(OrderBookService orderBookService, RealtimePublisher messaging) {
         this.orderBookService = orderBookService;
         this.messaging = messaging;
     }
@@ -34,6 +33,6 @@ public class OrderBookBroadcaster {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public void onOrderBookChanged(OrderBookChanged e) {
-        messaging.convertAndSend("/topic/orderbook/" + e.symbol(), orderBookService.refresh(e.symbol()));
+        messaging.toTopic("/topic/orderbook/" + e.symbol(), orderBookService.refresh(e.symbol()));
     }
 }

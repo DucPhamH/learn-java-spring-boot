@@ -4,7 +4,6 @@ import com.example.stock.matching.TradeExecuted;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -21,9 +20,10 @@ public class TradeBroadcaster {
 
     private static final Logger log = LoggerFactory.getLogger(TradeBroadcaster.class);
 
-    private final SimpMessagingTemplate messaging;   // bean Spring có sẵn để gửi tin vào một kênh
+    // Tuần 7 – Ngày 6: gửi qua Redis (RealtimePublisher) thay vì SimpMessagingTemplate → mọi backend đều phát tin
+    private final RealtimePublisher messaging;
 
-    public TradeBroadcaster(SimpMessagingTemplate messaging) {
+    public TradeBroadcaster(RealtimePublisher messaging) {
         this.messaging = messaging;
     }
 
@@ -31,12 +31,12 @@ public class TradeBroadcaster {
     public void onTrade(TradeExecuted e) {
         // Kênh CHUNG: ai đang xem mã này cũng nhận (không có tên người)
         String destination = "/topic/trades/" + e.symbol();
-        messaging.convertAndSend(destination, TradeMessage.from(e));   // object → JSON tự động
+        messaging.toTopic(destination, TradeMessage.from(e));
 
         // Kênh RIÊNG (Ngày 6): chỉ người mua / người bán nhận tin về lệnh của chính họ.
-        // convertAndSendToUser("an", "/queue/orders", ...) → chỉ các kết nối đã đăng nhập là "an" nhận được.
-        messaging.convertAndSendToUser(e.buy().username(), "/queue/orders", OrderUpdateMessage.of(e, e.buy()));
-        messaging.convertAndSendToUser(e.sell().username(), "/queue/orders", OrderUpdateMessage.of(e, e.sell()));
+        // toUser("an", "/queue/orders", ...) → chỉ các kết nối đã đăng nhập là "an" nhận được (trên máy nào cũng vậy).
+        messaging.toUser(e.buy().username(), "/queue/orders", OrderUpdateMessage.of(e, e.buy()));
+        messaging.toUser(e.sell().username(), "/queue/orders", OrderUpdateMessage.of(e, e.sell()));
 
         log.debug("Đã đẩy {} {} x {} tới {} và báo riêng {}, {}", e.symbol(), e.quantity(), e.price(),
             destination, e.buy().username(), e.sell().username());
