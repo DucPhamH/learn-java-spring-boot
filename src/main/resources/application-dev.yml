@@ -3,6 +3,11 @@ spring:
     url: jdbc:postgresql://localhost:5433/stock
     username: stock
     password: stock
+  data:
+    redis:
+      # Redis trong Docker (compose.yaml). Dev không đặt mật khẩu; production phải có.
+      host: localhost
+      port: 6379
   jpa:
     # In câu SQL Hibernate sinh ra, để học xem JPA làm gì bên dưới
     show-sql: true

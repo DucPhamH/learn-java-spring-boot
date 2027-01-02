@@ -11,5 +11,12 @@ services:
     volumes:
       - stock-pgdata:/var/lib/postgresql/data
 
+  # Tuần 7: Redis = kho khóa → giá trị nằm trong RAM. Chỉ giữ thứ mất đi vẫn tính lại được (cache, bộ đếm...).
+  redis:
+    image: redis:8
+    container_name: stock-redis
+    ports:
+      - "6379:6379"
+
 volumes:
   stock-pgdata:
