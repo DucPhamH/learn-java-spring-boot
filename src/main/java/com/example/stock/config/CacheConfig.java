@@ -6,11 +6,15 @@ import com.example.stock.stock.dto.StockResponse;
 import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.CacheErrorHandler;
+import org.springframework.cache.interceptor.LoggingCacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext.SerializationPair;
@@ -23,10 +27,19 @@ import org.springframework.data.redis.serializer.RedisSerializationContext.Seria
  */
 @Configuration
 @EnableCaching
-public class CacheConfig {
+public class CacheConfig implements CachingConfigurer {
 
     public static final String STOCK = "stock";
     public static final String ORDERBOOK = "orderbook";
+
+    /**
+     * Tuần 7 – Ngày 7: Redis lỗi khi đọc/ghi cache → CHỈ ghi log, coi như "không có trong cache" → chạy hàm, đọc Postgres.
+     * Mặc định Spring ném lỗi ra ngoài → người xem giá nhận lỗi 500 chỉ vì cache hỏng.
+     */
+    @Override
+    public CacheErrorHandler errorHandler() {
+        return new LoggingCacheErrorHandler();
+    }
 
     @Bean
     RedisCacheManager cacheManager(RedisConnectionFactory redis,
@@ -43,7 +56,12 @@ public class CacheConfig {
             .serializeValuesWith(SerializationPair.fromSerializer(
                 new JacksonJsonRedisSerializer<>(OrderBookSnapshot.class)));
 
-        return RedisCacheManager.builder(redis)
+        // Ngày 7: Spring Data Redis 4 mặc định ghi cache BẤT ĐỒNG BỘ (put/evict trả về ngay, Redis ghi sau vài ms).
+        // Hệ quả: vừa sửa giá xong, request kế tiếp vẫn có thể đọc được cache cũ (evict chưa kịp chạy).
+        // immediateWrites(): chờ Redis ghi xong rồi mới đi tiếp → "xóa xong" là xóa thật.
+        RedisCacheWriter writer = RedisCacheWriter.create(redis, config -> config.immediateWrites());
+
+        return RedisCacheManager.builder(writer)
             .withCacheConfiguration(STOCK, stock)
             .withCacheConfiguration(ORDERBOOK, orderBook)
             // transactionAware: @CacheEvict trong một @Transactional chỉ thật sự xóa SAU KHI COMMIT.

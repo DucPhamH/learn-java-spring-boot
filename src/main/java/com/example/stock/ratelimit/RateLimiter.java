@@ -3,6 +3,9 @@ package com.example.stock.ratelimit;
 import java.time.Duration;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -19,6 +22,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class RateLimiter {
+
+    private static final Logger log = LoggerFactory.getLogger(RateLimiter.class);
 
     /**
      * INCR và PEXPIRE gửi CHUNG trong một đoạn Lua → Redis chạy liền một mạch, không lệnh nào chen vào giữa.
@@ -48,7 +53,13 @@ public class RateLimiter {
 
     /** Chỉ KIỂM TRA (không đếm): đã dùng hết lượt chưa? Dùng cho đăng nhập: kiểm tra trước, sai mới đếm. */
     public void rejectIfReached(String key, int limit) {
-        String value = redis.opsForValue().get(key);
+        String value;
+        try {
+            value = redis.opsForValue().get(key);
+        } catch (DataAccessException e) {
+            log.warn("Redis lỗi, tạm bỏ giới hạn tốc độ cho {}: {}", key, e.getMessage());
+            return;                                           // Ngày 7: cho qua (fail-open)
+        }
         if (value != null && Long.parseLong(value) >= limit) {
             throw new TooManyRequestsException(retryAfterSeconds(key));
         }
@@ -56,7 +67,14 @@ public class RateLimiter {
 
     /** Đếm thêm 1 lượt, trả về số lượt đã dùng trong cửa sổ hiện tại. */
     public long hit(String key, Duration window) {
-        return redis.execute(INCR_WITH_TTL, List.of(key), String.valueOf(window.toMillis()));
+        try {
+            return redis.execute(INCR_WITH_TTL, List.of(key), String.valueOf(window.toMillis()));
+        } catch (DataAccessException e) {
+            // Ngày 7: Redis chết → không đếm được → cho qua (fail-open).
+            // Thà tạm thời không chống spam, còn hơn chặn TẤT CẢ mọi người đăng nhập / đặt lệnh.
+            log.warn("Redis lỗi, tạm bỏ giới hạn tốc độ cho {}: {}", key, e.getMessage());
+            return 0;
+        }
     }
 
     private long retryAfterSeconds(String key) {

@@ -8,7 +8,6 @@ import com.example.stock.stock.Stock;
 import com.example.stock.stock.StockRepository;
 import com.example.stock.stock.exception.StockNotFoundException;
 
-import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -39,13 +38,12 @@ public class OrderBookService {
     }
 
     /**
-     * Sổ lệnh VỪA ĐỔI (sau COMMIT) → tính lại từ Postgres và GHI ĐÈ cache (@CachePut: luôn chạy hàm).
-     * Gọi từ OrderBookBroadcaster: tính MỘT lần, dùng cho cả Redis lẫn WebSocket.
-     * Nhờ vậy người xem gần như luôn đọc được từ Redis, không phải chờ một lần tính lại sau mỗi lệnh.
+     * Tính bảng giá THẲNG từ Postgres, không đọc/ghi cache.
+     * OrderBookBroadcaster gọi hàm này NGAY TRONG transaction vừa đổi sổ lệnh (thấy luôn lệnh vừa đặt),
+     * rồi tự ghi Redis sau COMMIT (Tuần 7 – Ngày 7).
      */
-    @CachePut(cacheNames = ORDERBOOK, key = "#symbol.toUpperCase()")
     @Transactional(readOnly = true)
-    public OrderBookSnapshot refresh(String symbol) {
+    public OrderBookSnapshot loadFresh(String symbol) {
         return load(symbol);
     }
 

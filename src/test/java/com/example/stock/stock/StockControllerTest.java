@@ -1,5 +1,6 @@
 package com.example.stock.stock;
 
+import com.example.stock.auth.AccessTokenDenylist;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -37,6 +38,7 @@ class StockControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean StockService stockService;      // đặt MOCK vào vị trí bean StockService trong Spring
+    @MockitoBean AccessTokenDenylist accessTokenDenylist;   // Tuần 7: JwtDecoder cần bảng đen (Redis) → test web giả lập nó
 
     private static final String JSON = MediaType.APPLICATION_JSON_VALUE;
 

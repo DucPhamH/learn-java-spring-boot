@@ -11,6 +11,13 @@ spring:
     # Tắt "mở kết nối DB suốt cả request" (học kỹ ở bài lazy loading)
     open-in-view: false
   data:
+    redis:
+      # Tuần 7 – Ngày 7: Redis chậm/chết thì bỏ cuộc sau 300 ms (mặc định 60 giây → cả app treo theo Redis)
+      timeout: 300ms
+      connect-timeout: 300ms
+      # Không dùng Redis làm "bảng" (Spring Data repositories) — chỉ dùng cache, bộ đếm, pub/sub
+      repositories:
+        enabled: false
     web:
       pageable:
         # Chặn client xin ?size=1000000 làm quá tải DB
